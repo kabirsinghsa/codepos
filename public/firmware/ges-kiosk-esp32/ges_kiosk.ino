@@ -7,6 +7,8 @@
   Board: ESP32-DEV (classic ESP32, CP2102 or CH340 USB)
     QR scanner (GM65 / MOD-142, TTL):  scanner TX -> GPIO 16, scanner RX -> GPIO 17, 5 V, GND (9600 baud)
     LCD 20x4 I2C (0x27):              SDA -> GPIO 21, SCL -> GPIO 22, 5 V, GND
+    Keypad 4x4 (optional):            R1-R4 -> GPIO 13, 14, 27, 26   C1-C4 -> GPIO 25, 33, 32, 23
+                                      (3x4 keypad: leave C4 / GPIO 23 empty)  # = OK, * = clear
   No relays here - the relay box at the machine switches the PLC inputs.
 
   - Shows the machine state that the relay box reports: WASHING / MACHINE NOT READY /
@@ -28,7 +30,7 @@
 #include <esp_task_wdt.h>
 #include <time.h>
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.2.0"
 #define SCAN_RX 16
 #define SCAN_TX 17
 #define LCD_SDA 21
@@ -43,6 +45,7 @@ const char* DEFAULT_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXB
 String WIFI_SSID, WIFI_PASSWORD, SUPABASE_URL, SUPABASE_ANON_KEY, SITE_TITLE;
 int BAY_ID = 0;
 bool USE_BUSY = false, USE_READY = false, configured = false;
+bool USE_QR = true, USE_KEYPAD = true;   // chosen in the app: QR scanner, keypad or both
 unsigned long POLL_MS = 3000;
 
 Preferences prefs;
@@ -86,6 +89,8 @@ void showIdle(bool force = false) {
   else if (k == "offline") lcdLines(center(SITE_TITLE), "", center("MACHINE OFFLINE"), center("Call the attendant"));
   else if (k == "busy") lcdLines(center(SITE_TITLE), "", center("WASHING"), center("Please wait"));
   else if (k == "notready") lcdLines(center(SITE_TITLE), "", center("MACHINE NOT READY"), center("Please wait"));
+  else if (USE_QR && USE_KEYPAD) lcdLines(center(SITE_TITLE), "", center("Scan QR or type code"), center("then press #"));
+  else if (USE_KEYPAD) lcdLines(center(SITE_TITLE), "", center("Type your wash code"), center("then press #"));
   else lcdLines(center(SITE_TITLE), "", center("Scan your QR code"), center("under the scanner"));
 }
 
@@ -219,6 +224,59 @@ void handleScan(String raw) {
   validateCode(code);
 }
 
+
+// ---------------- keypad (type the 6-digit code) ----------------
+const int KP_ROWS[4] = { 13, 14, 27, 26 };
+const int KP_COLS[4] = { 25, 33, 32, 23 };
+const char KP_MAP[4][4] = { { '1', '2', '3', 'A' }, { '4', '5', '6', 'B' }, { '7', '8', '9', 'C' }, { '*', '0', '#', 'D' } };
+String keyBuf;
+char lastKey = 0;
+unsigned long lastKeyAt = 0, keyScanAt = 0;
+
+void keypadBegin() {
+  if (!USE_KEYPAD) return;
+  for (int r = 0; r < 4; r++) { pinMode(KP_ROWS[r], OUTPUT); digitalWrite(KP_ROWS[r], HIGH); }
+  for (int c = 0; c < 4; c++) pinMode(KP_COLS[c], INPUT_PULLUP);
+}
+
+char keypadRead() {
+  char found = 0;
+  for (int r = 0; r < 4 && !found; r++) {
+    digitalWrite(KP_ROWS[r], LOW);
+    delayMicroseconds(30);
+    for (int c = 0; c < 4; c++) if (digitalRead(KP_COLS[c]) == LOW) { found = KP_MAP[r][c]; break; }
+    digitalWrite(KP_ROWS[r], HIGH);
+  }
+  return found;
+}
+
+void showKeyEntry() {
+  String stars = keyBuf;
+  while (stars.length() < 6) stars += '_';
+  lcdLines(center(SITE_TITLE), center("Type wash code"), center(stars), center("#=OK  *=Clear"));
+  showUntil = millis() + 20000;   // clears itself after 20 s without a key
+  shownKey = "";
+}
+
+void handleKeypad() {
+  if (!USE_KEYPAD) return;
+  if (millis() - keyScanAt < 20) return;
+  keyScanAt = millis();
+  char k = keypadRead();
+  if (k == lastKey) return;                 // only act on a new press
+  lastKey = k;
+  if (!k || millis() - lastKeyAt < 60) return;
+  lastKeyAt = millis();
+  if (k >= '0' && k <= '9') { if (keyBuf.length() < 6) keyBuf += k; showKeyEntry(); }
+  else if (k == '*' || k == 'D') { if (k == 'D' && keyBuf.length()) keyBuf.remove(keyBuf.length() - 1); else keyBuf = ""; showKeyEntry(); }
+  else if (k == '#') {
+    if (keyBuf.length() != 6) { showKeyEntry(); return; }
+    String code = keyBuf; keyBuf = "";
+    lastCode = "";                          // a typed code is always checked
+    handleScan(code);
+  }
+}
+
 // ---------------- settings from the app ----------------
 void loadConfig() {
   WIFI_SSID = prefs.getString("ssid", "");
@@ -230,6 +288,9 @@ void loadConfig() {
   POLL_MS = constrain(prefs.getInt("poll", 3000), 1000, 10000);
   USE_BUSY = prefs.getBool("busy", false);
   USE_READY = prefs.getBool("ready", false);
+  String inp = prefs.getString("input", "both");
+  USE_QR = inp != "keypad";
+  USE_KEYPAD = inp != "qr";
   configured = BAY_ID > 0 && WIFI_SSID.length() > 0;
 }
 
@@ -237,6 +298,7 @@ void printInfo() {
   JsonDocument d;
   d["fw"] = FW_VERSION; d["device"] = "GES-KIOSK"; d["board"] = "ESP32"; d["configured"] = configured;
   d["bay"] = BAY_ID; d["title"] = SITE_TITLE; d["poll"] = POLL_MS; d["busy"] = USE_BUSY; d["ready"] = USE_READY;
+  d["input"] = USE_QR && USE_KEYPAD ? "both" : (USE_KEYPAD ? "keypad" : "qr");
   d["machine_online"] = machineOnline; d["machine_busy"] = machineBusy; d["machine_ready"] = machineReady;
   d["ssid"] = WIFI_SSID; d["wifi"] = WiFi.status() == WL_CONNECTED; d["ip"] = WiFi.localIP().toString();
   Serial.print("INFO "); serializeJson(d, Serial); Serial.println();
@@ -257,6 +319,7 @@ void applyConfig(const String& json) {
   prefs.putInt("poll", constrain((int)(d["poll"] | 3000), 1000, 10000));
   prefs.putBool("busy", d["busy"] | false);
   prefs.putBool("ready", d["ready"] | false);
+  { String inp = d["input"] | "both"; if (inp != "qr" && inp != "keypad") inp = "both"; prefs.putString("input", inp); }
   Serial.println("CFG OK"); Serial.flush(); delay(500);
   ESP.restart();
 }
@@ -280,6 +343,7 @@ void setup() {
   Wire.begin(LCD_SDA, LCD_SCL);
   lcd.init(); lcd.backlight();
   Scanner.begin(9600, SERIAL_8N1, SCAN_RX, SCAN_TX);
+  keypadBegin();
   esp_task_wdt_config_t wdt = { .timeout_ms = 30000, .idle_core_mask = 0, .trigger_panic = true };
   esp_task_wdt_reconfigure(&wdt);
   esp_task_wdt_add(NULL);
@@ -302,8 +366,10 @@ void loop() {
     if (c == '\r' || c == '\n') { if (serialBuf.length()) { handleSerialLine(serialBuf); serialBuf = ""; } }
     else if (serialBuf.length() < 2048) serialBuf += c;
   }
+  handleKeypad();
   while (Scanner.available()) {
     char c = Scanner.read();
+    if (!USE_QR) continue;
     if (c == '\r' || c == '\n') { if (scanBuf.length()) { handleScan(scanBuf); scanBuf = ""; } }
     else if (scanBuf.length() < 64) scanBuf += c;
   }
@@ -313,7 +379,7 @@ void loop() {
   if (!ntpStarted && WiFi.status() == WL_CONNECTED) { configTime(0, 0, "pool.ntp.org", "time.google.com"); ntpStarted = true; }
   if (resetAt && millis() > resetAt) { resetAt = 0; if (WiFi.status() == WL_CONNECTED) resetBayIdle(); }
   if ((USE_BUSY || USE_READY) && WiFi.status() == WL_CONNECTED && millis() - lastPoll >= POLL_MS) { lastPoll = millis(); pollMachine(); }
-  if (showUntil && millis() > showUntil) { showUntil = 0; showIdle(true); }
+  if (showUntil && millis() > showUntil) { showUntil = 0; keyBuf = ""; showIdle(true); }
   if (!showUntil) showIdle();
   delay(10);
 }
