@@ -60,8 +60,20 @@ const lcdTitle = (name: string) => name.toUpperCase().replace(/[^A-Z0-9 &'.-]/g,
 const toHex = (buf: ArrayBuffer) => Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 
 /** Simple line-based console over Web Serial (115200 baud) to talk to the firmware. */
-async function openConsole(port: any, onLine: (l: string) => void) {
+async function openConsole(port: any, onLine: (l: string) => void, reset = false) {
   await port.open({ baudRate: 115200 });
+  // ESP32-DEV boards wire DTR/RTS to BOOT/EN. Release both so the chip runs normally
+  // (some USB drivers hold RTS on after opening, which keeps the ESP32 in reset).
+  try { await port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch { /* not supported */ }
+  if (reset) {
+    // short pulse on EN = clean restart into the GES firmware
+    try {
+      await port.setSignals({ requestToSend: true });
+      await sleep(120);
+      await port.setSignals({ requestToSend: false });
+      await sleep(1500);
+    } catch { /* not supported */ }
+  }
   const writer = port.writable.getWriter();
   const reader = port.readable.getReader();
   const enc = new TextEncoder();
@@ -208,15 +220,15 @@ const DeviceSetup = () => {
   /** Send the site settings to an ESP32 running the GES firmware. */
   const sendSettings = async (afterFlash: boolean, usePort: any = port) => {
     addLog('Opening serial console...');
-    const con = await openConsole(usePort, l => addLog('ESP32: ' + l));
+    const con = await openConsole(usePort, l => addLog('ESP32: ' + l), !dev.nativeUsb);
     try {
-      if (afterFlash) await sleep(1500);
+      if (afterFlash && dev.nativeUsb) await sleep(1500);
       let pong: string | null = null;
       for (let i = 0; i < 20 && !pong; i++) {
         await con.send('PING');
         pong = await con.waitFor(l => l.startsWith('PONG GES-'), 700);
       }
-      if (!pong) throw new Error('The ESP32 did not answer. Is the GES firmware on it? Try Flash firmware.');
+      if (!pong) throw new Error('The ESP32 did not answer. Press the EN (or RST) button on the ESP32, wait 3 seconds, then press Send settings only. If it still fails, press Flash firmware again.');
       if (!pong.startsWith(dev.pong)) throw new Error(`This device has different firmware (${pong.replace('PONG ', '')}). Choose the right device type or press Flash firmware.`);
       addLog('Sending settings...');
       await con.send('CFG ' + settingsJson());
