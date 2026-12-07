@@ -228,12 +228,12 @@ const SiteWashes = () => {
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1" checked={!!site.ready_input_enabled} disabled={!canEdit}
                     onChange={e => updateSite({ ready_input_enabled: e.target.checked })} />
-                  <span>Use the machine's <b>READY</b> signal (PLC output to ESP32 GPIO 39). QR codes are only accepted while the machine says it's ready.</span>
+                  <span>Use the machine's <b>READY</b> signal (relay box: ESP32 GPIO 18, W26756: GPIO 5, all-in-one: GPIO 39). QR codes are only accepted while the machine says it's ready.</span>
                 </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1" checked={site.busy_input_enabled} disabled={!canEdit}
                     onChange={e => updateSite({ busy_input_enabled: e.target.checked })} />
-                  <span>Use the machine's <b>BUSY</b> signal (all-in-one box: GPIO 40; separate relay unit: GPIO 4). The LCD shows "Washing" and new codes wait until it's finished.</span>
+                  <span>Use the machine's <b>BUSY</b> signal (relay box: GPIO 4, all-in-one: GPIO 40). The LCD shows "Washing" and new codes wait until it's finished.</span>
                 </label>
                 <p className="text-xs text-muted-foreground">
                   Each wash's time below is always used as a backup lock, and is the only lock when the busy signal is off or the ESP32 is offline.
