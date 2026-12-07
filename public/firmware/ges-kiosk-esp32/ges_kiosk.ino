@@ -30,14 +30,14 @@
 #include <esp_task_wdt.h>
 #include <time.h>
 
-#define FW_VERSION "1.2.1"
+#define FW_VERSION "1.2.2"
 #define SCAN_RX 16
 #define SCAN_TX 17
 #define LCD_SDA 21
 #define LCD_SCL 22
 #define LCD_ADDR 0x27
 #define RESULT_SHOW_MS 6000
-#define STALE_SECONDS 60
+#define STALE_SECONDS 90
 
 const char* DEFAULT_URL  = "https://kksegdssydjfngyztwod.supabase.co";
 const char* DEFAULT_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imtrc2VnZHNzeWRqZm5neXp0d29kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4NzY3ODIsImV4cCI6MjEwNjQ1Mjc4Mn0.5Pot_L3GdYFEKX0l8kv1tMlS7qBj_NpRb_LTuCar__o";
@@ -301,7 +301,7 @@ void printInfo() {
   d["bay"] = BAY_ID; d["title"] = SITE_TITLE; d["poll"] = POLL_MS; d["busy"] = USE_BUSY; d["ready"] = USE_READY;
   d["input"] = USE_QR && USE_KEYPAD ? "both" : (USE_KEYPAD ? "keypad" : "qr");
   d["machine_online"] = machineOnline; d["machine_busy"] = machineBusy; d["machine_ready"] = machineReady;
-  d["ssid"] = WIFI_SSID; d["wifi"] = WiFi.status() == WL_CONNECTED; d["ip"] = WiFi.localIP().toString();
+  d["ssid"] = WIFI_SSID; d["wifi"] = WiFi.status() == WL_CONNECTED; d["rssi"] = WiFi.RSSI(); d["ip"] = WiFi.localIP().toString();
   Serial.print("INFO "); serializeJson(d, Serial); Serial.println();
 }
 

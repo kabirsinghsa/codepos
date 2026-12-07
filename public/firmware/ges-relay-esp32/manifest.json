@@ -1,6 +1,6 @@
 {
   "name": "GES relay box (ESP32 + relay board)",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "chip": "ESP32",
   "files": [
     {
@@ -24,8 +24,8 @@
     {
       "file": "app.bin",
       "address": 65536,
-      "size": 1048160,
-      "sha256": "5f4d4a273680ab4891417de56eb636e21d4cf0dbe11ab43671a1bf128887317a"
+      "size": 1048368,
+      "sha256": "df854a6cfb35359d34d69fd1c84aa9b51dd78c18bd4f27d1ba329c7466a87ec3"
     }
   ]
 }

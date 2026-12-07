@@ -28,7 +28,7 @@
 #include <Preferences.h>
 #include <esp_task_wdt.h>
 
-#define FW_VERSION "1.0.1"
+#define FW_VERSION "1.0.2"
 
 #if CONFIG_IDF_TARGET_ESP32S3
   #define BOARD_NAME "W26756"
@@ -170,7 +170,7 @@ void handleInputs() {
     if (millis() - readyChangedAt >= 300) readyState = readyCand;
   } else readyState = !busyState;
   bool changed = !everSent || busyState != sentBusy || readyState != sentReady;
-  if ((changed || millis() - lastReport >= 20000) && WiFi.status() == WL_CONNECTED) {
+  if ((changed || millis() - lastReport >= 10000) && WiFi.status() == WL_CONNECTED) {
     lastReport = millis();
     String resp;
     String body = String("{\"p_bay\":") + BAY_ID + ",\"p_key\":\"" + DEVICE_KEY + "\",\"p_busy\":" + (busyState ? "true" : "false") + ",\"p_ready\":" + (readyState ? "true" : "false") + "}";
@@ -178,6 +178,7 @@ void handleInputs() {
     Serial.printf("[STATE] busy=%d ready=%d -> HTTP %d %s\n", busyState, readyState, code, resp.c_str());
     if (code == 200 && resp.indexOf("true") >= 0) { sentBusy = busyState; sentReady = readyState; everSent = true; }
     else if (code == 200) Serial.println("[STATE] Rejected - check bay number / device key");
+    else lastReport = millis() - 7000;   // network error: try again in about 3 s
   }
 }
 
@@ -206,7 +207,7 @@ void printInfo() {
   d["bay"] = BAY_ID; d["relays"] = RELAY_COUNT; d["pulse"] = PULSE_MS; d["poll"] = POLL_MS;
   d["busy"] = USE_BUSY; d["ready"] = USE_READY; d["machine_busy"] = busyState; d["machine_ready"] = readyState;
   d["busy_pin"] = BUSY_PIN; d["ready_pin"] = READY_PIN; d["active_low"] = RELAY_ACTIVE_LOW;
-  d["ssid"] = WIFI_SSID; d["wifi"] = WiFi.status() == WL_CONNECTED; d["ip"] = WiFi.localIP().toString();
+  d["ssid"] = WIFI_SSID; d["wifi"] = WiFi.status() == WL_CONNECTED; d["rssi"] = WiFi.RSSI(); d["ip"] = WiFi.localIP().toString();
   d["has_key"] = DEVICE_KEY.length() > 0;
   Serial.print("INFO "); serializeJson(d, Serial); Serial.println();
 }
