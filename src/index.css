@@ -2,60 +2,60 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 @layer base {
   :root {
-    /* GES clear theme: white background, dark text, strong blue - easy to read in daylight */
-    --background: 210 25% 96%;
-    --foreground: 222 47% 11%;
+    /* GES Code Controller - "Ocean" brand: deep ocean teal on clean slate-white */
+    --background: 210 33% 97%;
+    --foreground: 215 45% 12%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 215 45% 12%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 215 45% 12%;
 
-    /* Brand primary: strong blue (white text on it is easy to read) */
-    --primary: 217 91% 45%;
+    --primary: 194 88% 29%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 214 32% 91%;
-    --secondary-foreground: 222 47% 15%;
+    --secondary: 210 28% 94%;
+    --secondary-foreground: 215 35% 20%;
 
-    --muted: 214 32% 91%;
-    --muted-foreground: 215 20% 35%;
+    --muted: 210 28% 95%;
+    --muted-foreground: 215 16% 40%;
 
-    --accent: 199 89% 42%;
-    --accent-foreground: 0 0% 100%;
+    --accent: 194 60% 94%;
+    --accent-foreground: 194 88% 24%;
 
-    --destructive: 0 75% 45%;
+    --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 25% 78%;
-    --input: 214 25% 72%;
-    --ring: 217 91% 45%;
+    --border: 214 24% 87%;
+    --input: 214 22% 80%;
+    --ring: 194 88% 34%;
 
-    --radius: 0.625rem;
+    --radius: 0.75rem;
 
-    /* Wash tiers - clearly different colours */
-    --wash-basic: 199 89% 40%;
-    --wash-standard: 142 70% 32%;
-    --wash-premium: 262 70% 50%;
-    --wash-ultimate: 24 95% 45%;
+    --wash-basic: 199 84% 38%;
+    --wash-standard: 158 64% 32%;
+    --wash-premium: 248 55% 52%;
+    --wash-ultimate: 28 92% 46%;
 
-    --success: 142 70% 32%;
+    --success: 155 64% 31%;
     --success-foreground: 0 0% 100%;
 
-    --font-mono: 'JetBrains Mono', monospace;
-    --font-sans: 'Inter', sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --font-sans: 'Manrope', ui-sans-serif, system-ui, sans-serif;
 
-    --glass-bg: 0 0% 100% / 0.95;
-    --glass-border: 214 25% 80%;
-    --gradient-primary: linear-gradient(135deg, hsl(217 91% 48%), hsl(224 76% 40%));
-    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%), hsl(210 25% 96%));
-    --shadow-glow: 0 0 24px hsl(217 91% 45% / 0.15);
-    --shadow-elevated: 0 4px 16px hsl(222 47% 11% / 0.08), 0 1px 4px hsl(222 47% 11% / 0.06);
+    --glass-bg: 0 0% 100%;
+    --glass-border: 214 24% 87%;
+    --gradient-primary: linear-gradient(135deg, hsl(194 88% 30%) 0%, hsl(207 72% 24%) 100%);
+    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%), hsl(210 33% 97%));
+    --shadow-sm: 0 1px 2px hsl(215 45% 12% / 0.05), 0 1px 3px hsl(215 45% 12% / 0.04);
+    --shadow-md: 0 4px 14px -4px hsl(215 45% 12% / 0.12), 0 2px 4px hsl(215 45% 12% / 0.04);
+    --shadow-glow: 0 0 0 3px hsl(194 88% 29% / 0.10);
+    --shadow-elevated: var(--shadow-md);
   }
 }
 
@@ -73,27 +73,30 @@
 @layer utilities {
   .font-mono {
     font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
   }
 
+  /* kept for older screens - now quiet, professional emphasis instead of glow */
   .glow-primary {
-    box-shadow: 0 0 30px hsl(var(--primary) / 0.3), 0 0 80px hsl(var(--primary) / 0.08);
+    box-shadow: var(--shadow-glow), var(--shadow-sm);
   }
 
   .glow-text {
-    text-shadow: 0 0 12px hsl(var(--primary) / 0.25);
+    text-shadow: none;
   }
 
   .glass-card {
-    background: hsl(var(--glass-bg));
-    backdrop-filter: blur(24px) saturate(1.2);
-    border-color: hsl(var(--glass-border));
-    box-shadow: var(--shadow-elevated);
+    background: hsl(var(--card));
+    border: 1px solid hsl(var(--border));
+    box-shadow: var(--shadow-sm);
   }
 
+  /* Header: white bar with the GES ocean stripe on top */
   .glass-header {
-    background: hsl(0 0% 100% / 0.95);
-    backdrop-filter: blur(20px) saturate(1.2);
-    border-bottom: 1px solid hsl(var(--glass-border));
+    background: hsl(0 0% 100% / 0.97);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid hsl(var(--border));
+    box-shadow: inset 0 3px 0 hsl(var(--primary)), 0 6px 16px -14px hsl(215 45% 12% / 0.35);
   }
 
   .gradient-primary {
@@ -105,23 +108,24 @@
   }
 
   .premium-card {
-    @apply rounded-2xl border border-border/60 bg-card/80 backdrop-blur-xl shadow-lg;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    @apply rounded-xl border border-border bg-card;
+    box-shadow: var(--shadow-sm);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
 
   .premium-card:hover {
-    border-color: hsl(var(--primary) / 0.3);
-    box-shadow: var(--shadow-glow), var(--shadow-elevated);
-    transform: translateY(-1px);
+    border-color: hsl(var(--primary) / 0.35);
+    box-shadow: var(--shadow-md);
   }
 
+  /* Stat tiles: ocean accent bar on the left */
   .stat-card {
-    @apply premium-card p-5;
-    background: hsl(var(--card));
+    @apply premium-card p-4;
+    border-left: 3px solid hsl(var(--primary));
   }
 
   .section-label {
-    @apply text-[10px] font-semibold uppercase tracking-[0.2em] text-muted-foreground;
+    @apply text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted-foreground;
   }
 
   .page-header {
@@ -135,7 +139,7 @@
 
 /* Smooth scrollbar */
 ::-webkit-scrollbar {
-  width: 6px;
+  width: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
