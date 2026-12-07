@@ -6,57 +6,56 @@
 
 @layer base {
   :root {
-    /* Executive Charcoal & Gold — refined dark professional theme */
-    --background: 30 6% 6%;
-    --foreground: 40 15% 92%;
+    /* GES clear theme: white background, dark text, strong blue - easy to read in daylight */
+    --background: 210 25% 96%;
+    --foreground: 222 47% 11%;
 
-    --card: 30 6% 9%;
-    --card-foreground: 40 15% 92%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
 
-    --popover: 30 6% 8%;
-    --popover-foreground: 40 15% 92%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
 
-    /* Brand Primary: Muted Champagne Gold */
-    --primary: 42 55% 58%;
-    --primary-foreground: 30 10% 8%;
+    /* Brand primary: strong blue (white text on it is easy to read) */
+    --primary: 217 91% 45%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 30 5% 12%;
-    --secondary-foreground: 40 12% 88%;
+    --secondary: 214 32% 91%;
+    --secondary-foreground: 222 47% 15%;
 
-    --muted: 30 5% 13%;
-    --muted-foreground: 35 8% 60%;
+    --muted: 214 32% 91%;
+    --muted-foreground: 215 20% 35%;
 
-    --accent: 42 55% 58%;
-    --accent-foreground: 30 10% 8%;
+    --accent: 199 89% 42%;
+    --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 65% 48%;
-    --destructive-foreground: 0 0% 98%;
+    --destructive: 0 75% 45%;
+    --destructive-foreground: 0 0% 100%;
 
-    --border: 30 5% 16%;
-    --input: 30 5% 16%;
-    --ring: 42 55% 58%;
+    --border: 214 25% 78%;
+    --input: 214 25% 72%;
+    --ring: 217 91% 45%;
 
     --radius: 0.625rem;
 
-    /* Wash tiers — graduated gold to bronze */
-    --wash-basic: 42 45% 62%;
-    --wash-standard: 40 50% 56%;
-    --wash-premium: 38 55% 48%;
-    --wash-ultimate: 35 60% 40%;
+    /* Wash tiers - clearly different colours */
+    --wash-basic: 199 89% 40%;
+    --wash-standard: 142 70% 32%;
+    --wash-premium: 262 70% 50%;
+    --wash-ultimate: 24 95% 45%;
 
-    --success: 150 45% 45%;
-    --success-foreground: 0 0% 98%;
+    --success: 142 70% 32%;
+    --success-foreground: 0 0% 100%;
 
     --font-mono: 'JetBrains Mono', monospace;
     --font-sans: 'Inter', sans-serif;
 
-    /* Premium extras */
-    --glass-bg: 30 6% 9% / 0.78;
-    --glass-border: 30 5% 18%;
-    --gradient-primary: linear-gradient(135deg, hsl(42 55% 62%), hsl(38 50% 48%));
-    --gradient-surface: linear-gradient(180deg, hsl(30 6% 9%), hsl(30 6% 6%));
-    --shadow-glow: 0 0 32px hsl(42 55% 58% / 0.10);
-    --shadow-elevated: 0 8px 32px hsl(0 0% 0% / 0.5), 0 2px 8px hsl(0 0% 0% / 0.35);
+    --glass-bg: 0 0% 100% / 0.95;
+    --glass-border: 214 25% 80%;
+    --gradient-primary: linear-gradient(135deg, hsl(217 91% 48%), hsl(224 76% 40%));
+    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%), hsl(210 25% 96%));
+    --shadow-glow: 0 0 24px hsl(217 91% 45% / 0.15);
+    --shadow-elevated: 0 4px 16px hsl(222 47% 11% / 0.08), 0 1px 4px hsl(222 47% 11% / 0.06);
   }
 }
 
@@ -92,7 +91,7 @@
   }
 
   .glass-header {
-    background: hsl(30 6% 6% / 0.88);
+    background: hsl(0 0% 100% / 0.95);
     backdrop-filter: blur(20px) saturate(1.2);
     border-bottom: 1px solid hsl(var(--glass-border));
   }
@@ -118,7 +117,7 @@
 
   .stat-card {
     @apply premium-card p-5;
-    background: linear-gradient(135deg, hsl(var(--card)), hsl(240 10% 7%));
+    background: hsl(var(--card));
   }
 
   .section-label {
