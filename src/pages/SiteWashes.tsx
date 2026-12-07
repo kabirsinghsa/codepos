@@ -11,7 +11,7 @@ import Footer from '@/components/Footer';
 interface SiteConfig {
   id: string; name: string; bay_id: number | null;
   relay_count: number; pulse_ms: number; package_relay: number; vehicle_pricing: boolean;
-  busy_input_enabled: boolean; package_duration_seconds: number;
+  busy_input_enabled: boolean; package_duration_seconds: number; ready_input_enabled: boolean;
 }
 interface SiteWash {
   id: string; site_id: string; name: string; description: string; relay_number: number;
@@ -20,6 +20,7 @@ interface SiteWash {
   _dirty?: boolean; _new?: boolean;
 }
 
+interface VehicleOption { id: string; site_id: string; name: string; relay_number: number; sort_order: number; active: boolean; _dirty?: boolean; _new?: boolean }
 interface SiteExtra { id: string; site_id: string; name: string; price: number; active: boolean; sort_order: number; _dirty?: boolean; _new?: boolean }
 
 const db = supabase as any;
@@ -33,17 +34,20 @@ const SiteWashes = () => {
   const [site, setSite] = useState<SiteConfig | null>(null);
   const [washes, setWashes] = useState<SiteWash[]>([]);
   const [extras, setExtras] = useState<SiteExtra[]>([]);
+  const [options, setOptions] = useState<VehicleOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   const canEdit = isAdmin || (!!mySiteId && mySiteId === siteParam);
 
   const load = useCallback(async () => {
-    const [s, w, x] = await Promise.all([
-      db.from('sites').select('id, name, bay_id, relay_count, pulse_ms, package_relay, vehicle_pricing, busy_input_enabled, package_duration_seconds').eq('id', siteParam).maybeSingle(),
+    const [s, w, x, o] = await Promise.all([
+      db.from('sites').select('id, name, bay_id, relay_count, pulse_ms, package_relay, vehicle_pricing, busy_input_enabled, package_duration_seconds, ready_input_enabled').eq('id', siteParam).maybeSingle(),
       db.from('site_washes').select('*').eq('site_id', siteParam).order('sort_order').order('created_at'),
       db.from('wash_extras').select('id, site_id, name, price, active, sort_order').eq('site_id', siteParam).order('sort_order').order('name'),
+      db.from('site_vehicle_options').select('id, site_id, name, relay_number, sort_order, active').eq('site_id', siteParam).order('sort_order').order('created_at'),
     ]);
+    setOptions(o.data || []);
     setExtras(x.data || []);
     setSite(s.data || null);
     setWashes(w.data || []);
@@ -80,6 +84,26 @@ const SiteWashes = () => {
     toast.success('Extra deleted');
   };
 
+  const updateOption = (id: string, patch: Partial<VehicleOption>) =>
+    setOptions(prev => prev.map(x => (x.id === id ? { ...x, ...patch, _dirty: true } : x)));
+  const addOption = (name = '', relay = 1) => {
+    if (!site) return;
+    setOptions(prev => [...prev, { id: crypto.randomUUID(), site_id: site.id, name, relay_number: relay, sort_order: prev.length + 1, active: true, _dirty: true, _new: true }]);
+  };
+  const addStandardOptions = () => {
+    if (!site) return;
+    if (site.relay_count < 6) updateSite({ relay_count: 6 });
+    addOption('Roof rack', 4); addOption('Pick-up', 5); addOption('Jeep', 6);
+  };
+  const removeOption = async (x: VehicleOption) => {
+    if (!confirm(`Delete option "${x.name || 'this option'}"?`)) return;
+    if (!x._new) {
+      const { error } = await db.from('site_vehicle_options').delete().eq('id', x.id);
+      if (error) { toast.error('Failed to delete option'); return; }
+    }
+    setOptions(prev => prev.filter(o => o.id !== x.id));
+  };
+
   const removeWash = async (w: SiteWash) => {
     if (!confirm(`Delete "${w.name || 'this wash'}"? Codes already sold keep working.`)) return;
     if (!w._new) {
@@ -94,15 +118,17 @@ const SiteWashes = () => {
     if (!site) return;
     if (washes.some(w => !w.name.trim())) { toast.error('Every wash needs a name'); return; }
     if (extras.some(e => !e.name.trim())) { toast.error('Every extra needs a name'); return; }
+    if (options.some(o => !o.name.trim())) { toast.error('Every vehicle option needs a name'); return; }
     setSaving(true);
     try {
-      const relayCount = Math.min(8, Math.max(1, site.relay_count));
+      const relayCount = Math.min(16, Math.max(1, site.relay_count));
       const { error: siteErr } = await db.from('sites').update({
         relay_count: relayCount,
         pulse_ms: Math.min(30000, Math.max(100, Math.round(site.pulse_ms))),
         package_relay: Math.min(relayCount, Math.max(1, site.package_relay)),
         vehicle_pricing: site.vehicle_pricing,
         busy_input_enabled: site.busy_input_enabled,
+        ready_input_enabled: site.ready_input_enabled,
         package_duration_seconds: Math.min(7200, Math.max(0, Math.round(site.package_duration_seconds))),
       }).eq('id', site.id);
       if (siteErr) throw siteErr;
@@ -124,6 +150,14 @@ const SiteWashes = () => {
       }));
       if (dirtyExtras.length) {
         const { error } = await db.from('wash_extras').upsert(dirtyExtras);
+        if (error) throw error;
+      }
+      const dirtyOptions = options.filter(o => o._dirty).map((o, i) => ({
+        id: o.id, site_id: site.id, name: o.name.trim(),
+        relay_number: Math.min(relayCount, Math.max(1, o.relay_number)), sort_order: o.sort_order || i + 1, active: o.active,
+      }));
+      if (dirtyOptions.length) {
+        const { error } = await db.from('site_vehicle_options').upsert(dirtyOptions);
         if (error) throw error;
       }
       toast.success('Saved');
@@ -168,7 +202,7 @@ const SiteWashes = () => {
                   <span className="text-xs text-muted-foreground">Relays used at this site</span>
                   <select className={selectCls + ' w-full'} value={site.relay_count} disabled={!canEdit}
                     onChange={e => updateSite({ relay_count: Number(e.target.value) })}>
-                    {[1, 2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n} relay{n > 1 ? 's' : ''}</option>)}
+                    {Array.from({ length: 16 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n} relay{n > 1 ? 's' : ''}</option>)}
                   </select>
                 </label>
                 <label className="space-y-1">
@@ -190,11 +224,16 @@ const SiteWashes = () => {
                 Different prices per vehicle type (Small/Medium, Bakkie/SUV, Quantum)
               </label>
               <div className="rounded-xl border border-border p-3 space-y-2">
-                <p className="text-sm font-semibold">Stop a second car starting while the machine is busy</p>
+                <p className="text-sm font-semibold">Machine signals</p>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={!!site.ready_input_enabled} disabled={!canEdit}
+                    onChange={e => updateSite({ ready_input_enabled: e.target.checked })} />
+                  <span>Use the machine's <b>READY</b> signal (PLC output to ESP32 GPIO 39). QR codes are only accepted while the machine says it's ready.</span>
+                </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input type="checkbox" className="mt-1" checked={site.busy_input_enabled} disabled={!canEdit}
                     onChange={e => updateSite({ busy_input_enabled: e.target.checked })} />
-                  <span>Use the machine's busy signal (PLC output wired to ESP32 GPIO 4). The kiosk waits until the machine says it's finished.</span>
+                  <span>Use the machine's <b>BUSY</b> signal (all-in-one box: GPIO 40; separate relay unit: GPIO 4). The LCD shows "Washing" and new codes wait until it's finished.</span>
                 </label>
                 <p className="text-xs text-muted-foreground">
                   Each wash's time below is always used as a backup lock, and is the only lock when the busy signal is off or the ESP32 is offline.
@@ -267,6 +306,41 @@ const SiteWashes = () => {
                         Show on POS
                       </label>
                       <button type="button" onClick={() => removeWash(w)} className="text-xs text-destructive flex items-center gap-1">
+                        <Trash2 className="w-3 h-3" /> Delete
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+
+            <section className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="section-label">Vehicle options ({options.length})</h2>
+                {canEdit && (
+                  <div className="flex gap-2">
+                    {options.length === 0 && <Button size="sm" variant="outline" onClick={addStandardOptions}>Add roof rack / pick-up / jeep</Button>}
+                    <Button size="sm" variant="outline" className="gap-1" onClick={() => addOption()}><Plus className="w-3 h-3" /> Add option</Button>
+                  </div>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">Ticked on the POS with the programme (any combination, no extra price). Each option switches its own relay at the same moment as the programme relay.</p>
+              {options.map(o => (
+                <div key={o.id} className={`premium-card p-3 grid grid-cols-[1fr_auto] gap-2 items-center ${o.active ? '' : 'opacity-60'}`}>
+                  <Input placeholder="Option name, e.g. Roof rack" value={o.name} disabled={!canEdit}
+                    onChange={ev => updateOption(o.id, { name: ev.target.value })} />
+                  <select className={selectCls} value={o.relay_number} disabled={!canEdit} aria-label="Relay"
+                    onChange={ev => updateOption(o.id, { relay_number: Number(ev.target.value) })}>
+                    {relayOptions.map(n => <option key={n} value={n}>Sends relay {n}</option>)}
+                    {o.relay_number > site.relay_count && <option value={o.relay_number}>Relay {o.relay_number} (not available)</option>}
+                  </select>
+                  {canEdit && (
+                    <div className="col-span-2 flex items-center justify-between">
+                      <label className="flex items-center gap-2 text-xs">
+                        <input type="checkbox" checked={o.active} onChange={ev => updateOption(o.id, { active: ev.target.checked })} />
+                        Show on POS
+                      </label>
+                      <button type="button" onClick={() => removeOption(o)} className="text-xs text-destructive flex items-center gap-1">
                         <Trash2 className="w-3 h-3" /> Delete
                       </button>
                     </div>

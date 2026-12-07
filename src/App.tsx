@@ -23,6 +23,9 @@ import PosProducts from "./pages/PosProducts";
 import Pos from "./pages/Pos";
 import Sites from "./pages/Sites";
 import Payments from "./pages/Payments";
+import { lazy, Suspense } from "react";
+// Loaded only when opened (contains the USB flashing library)
+const DeviceSetup = lazy(() => import("./pages/DeviceSetup"));
 import SiteWashes from "./pages/SiteWashes";
 import BuyPackage from "./pages/BuyPackage";
 import PackageOrders from "./pages/PackageOrders";
@@ -47,6 +50,7 @@ const App = () => (
             <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
             <Route path="/users" element={<AdminRoute><UserManagement /></AdminRoute>} />
             <Route path="/payments" element={<AdminRoute><Payments /></AdminRoute>} />
+            <Route path="/device-setup" element={<AdminRoute><Suspense fallback={null}><DeviceSetup /></Suspense></AdminRoute>} />
             <Route path="/pricing" element={<AdminRoute><WashPricing /></AdminRoute>} />
             <Route path="/packages" element={<ProtectedRoute><Packages /></ProtectedRoute>} />
             <Route path="/pos" element={<ProtectedRoute><Pos /></ProtectedRoute>} />

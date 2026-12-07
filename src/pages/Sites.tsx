@@ -7,7 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, Plus, ArrowLeft, MapPin, Trash2, Pencil, Link2, Copy, Cpu, Download, QrCode, Upload } from 'lucide-react';
+import { Loader2, Plus, ArrowLeft, MapPin, Trash2, Pencil, Link2, Copy, Cpu, Download, QrCode, Upload, Zap } from 'lucide-react';
 import { buildEsp32Sketch, sketchFileName, BOARDS, BoardId, buildKioskSketch, kioskSketchFileName } from '@/lib/esp32Sketch';
 import Footer from '@/components/Footer';
 import { useAuth } from '@/hooks/useAuth';
@@ -400,6 +400,11 @@ const Sites = () => {
                       {(canManageAll || site.id === siteId) && (
                         <Button variant="outline" size="sm" className="gap-1" onClick={() => navigate(`/site-washes?site=${site.id}`)}>
                           <Cpu className="w-3 h-3" /> Washes & relays
+                        </Button>
+                      )}
+                      {canManageAll && site.bay_id && (
+                        <Button variant="outline" size="sm" className="gap-1" onClick={() => navigate(`/device-setup?site=${site.id}`)}>
+                          <Zap className="w-3 h-3" /> Device setup (flash)
                         </Button>
                       )}
                       {(canManageAll || site.id === siteId) && site.bay_id && (

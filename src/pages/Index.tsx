@@ -67,6 +67,9 @@ const Index = () => {
   const [siteWashes, setSiteWashes] = useState<any[]>([]);
   const [vehiclePricing, setVehiclePricing] = useState(true);
   const [selectedSiteWashId, setSelectedSiteWashId] = useState<string | null>(null);
+  // Vehicle options (roof rack, pick-up, jeep...): each switches its own relay with the programme, no extra price
+  const [vehicleOptions, setVehicleOptions] = useState<{ id: string; name: string; relay_number: number }[]>([]);
+  const [selectedOptionIds, setSelectedOptionIds] = useState<Set<string>>(new Set());
   const [dbPrices, setDbPrices] = useState<Record<string, Record<string, number>>>({});
   const [businessPhone, setBusinessPhone] = useState('000-000-0000');
   const [businessName, setBusinessName] = useState('GES CODE CONTROLLER');
@@ -161,12 +164,15 @@ const Index = () => {
     Number(!pricingOn || vehicle === 'small_medium' ? w.price : vehicle === 'bakkie_suv' ? w.price_suv : w.price_quantum) || 0;
 
   useEffect(() => {
-    if (!siteId) { setSiteWashes([]); setSelectedSiteWashId(null); return; }
+    if (!siteId) { setSiteWashes([]); setSelectedSiteWashId(null); setVehicleOptions([]); return; }
     const db = supabase as any;
+    setSelectedOptionIds(new Set());
     Promise.all([
       db.from('site_washes').select('*').eq('site_id', siteId).eq('active', true).order('sort_order').order('created_at'),
       db.from('sites').select('vehicle_pricing').eq('id', siteId).maybeSingle(),
-    ]).then(([w, s]: any[]) => {
+      db.from('site_vehicle_options').select('id, name, relay_number').eq('site_id', siteId).eq('active', true).order('sort_order').order('created_at'),
+    ]).then(([w, s, o]: any[]) => {
+      setVehicleOptions(o.data || []);
       const list = w.data || [];
       const pricingOn = s.data?.vehicle_pricing !== false;
       setSiteWashes(list);
@@ -182,6 +188,12 @@ const Index = () => {
   }, [siteId]);
 
   const selectedSiteWash = siteWashes.find(w => w.id === selectedSiteWashId) || null;
+  const selectedOptions = vehicleOptions.filter(o => selectedOptionIds.has(o.id));
+  const toggleOption = (id: string) => setSelectedOptionIds(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
   const handleSiteWashSelect = (w: any) => {
     setSelectedSiteWashId(w.id);
     setPrice(sitePrice(w, selectedVehicle, vehiclePricing));
@@ -278,8 +290,11 @@ const Index = () => {
         expires_at: expiresAt.toISOString(),
         plc_input: selectedSiteWash ? selectedSiteWash.relay_number : plcInputMap[selectedWash],
         site_wash_id: selectedSiteWash?.id ?? null,
-        wash_name: selectedSiteWash?.name ?? null,
+        wash_name: selectedSiteWash ? [selectedSiteWash.name, ...selectedOptions.map(o => o.name)].join(' + ') : null,
         relay_number: selectedSiteWash ? selectedSiteWash.relay_number : null,
+        // Every relay to switch together: programme + chosen vehicle options
+        relays: selectedSiteWash ? Array.from(new Set([selectedSiteWash.relay_number, ...selectedOptions.map(o => o.relay_number)])) : null,
+        option_names: selectedOptions.map(o => o.name),
         total_washes: isMultiWash ? washQuantity : 1,
         washes_used: 0,
         vehicle_type: siteWashes.length && !vehiclePricing ? 'any' : selectedVehicle,
@@ -296,11 +311,12 @@ const Index = () => {
       toast.success(`Code ${newCode.code} generated!`);
       setCustomerPhone('');
       setSelectedExtras(new Set());
+      setSelectedOptionIds(new Set());
       setIsMultiWash(false);
     } finally {
       setGenerating(false);
     }
-  }, [selectedWash, expiryDays, codes, customerPhone, totalPrice, isMultiWash, washQuantity, siteId, extras, selectedExtras, multiWashDays, selectedVehicle, fetchCodes, isAdmin, selectedSiteWash, siteWashes, vehiclePricing]);
+  }, [selectedWash, expiryDays, codes, customerPhone, totalPrice, isMultiWash, washQuantity, siteId, extras, selectedExtras, multiWashDays, selectedVehicle, fetchCodes, isAdmin, selectedSiteWash, siteWashes, vehiclePricing, selectedOptions]);
 
   const handleMarkUsed = useCallback(async (id: string) => {
     const code = codes.find((c) => c.id === id);
@@ -492,6 +508,27 @@ const Index = () => {
                   ))}
                 </div>
               </div>
+
+              {siteWashes.length > 0 && vehicleOptions.length > 0 && (
+                <div className="space-y-3">
+                  <h2 className="section-label pl-1">Vehicle options (tick all that apply, no extra cost)</h2>
+                  <div className="grid grid-cols-3 gap-2">
+                    {vehicleOptions.map((o) => {
+                      const on = selectedOptionIds.has(o.id);
+                      return (
+                        <button key={o.id} type="button" onClick={() => toggleOption(o.id)} aria-pressed={on}
+                          className={`p-3 rounded-xl border text-left transition-all ${on ? 'border-primary/60 bg-primary/10 shadow-md' : 'border-border bg-secondary hover:bg-secondary/80'}`}>
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="font-semibold text-sm text-foreground">{o.name}</span>
+                            <span className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] ${on ? 'bg-primary border-primary text-primary-foreground' : 'border-border'}`}>{on ? '✓' : ''}</span>
+                          </span>
+                          <span className="text-[9px] text-muted-foreground/60 font-mono">Relay {o.relay_number}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {extras.length > 0 && (
                 <div className="space-y-3">
