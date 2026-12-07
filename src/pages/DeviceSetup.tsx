@@ -135,6 +135,14 @@ const DeviceSetup = () => {
   const [type, setType] = useState<DeviceType>(() => (params.get('device') as DeviceType) in DEVICES ? params.get('device') as DeviceType : 'kiosk');
   const [busyPin, setBusyPin] = useState('');
   const [readyPin, setReadyPin] = useState('');
+  type InputMode = 'qr' | 'keypad' | 'both';
+  const [inputMode, setInputModeState] = useState<InputMode>(() => {
+    try { return (localStorage.getItem('ges_input_' + (params.get('site') || '')) as InputMode) || 'qr'; } catch { return 'qr'; }
+  });
+  const setInputMode = (m: InputMode) => {
+    setInputModeState(m);
+    try { localStorage.setItem('ges_input_' + (params.get('site') || ''), m); } catch { /* ignore */ }
+  };
   const dev = DEVICES[type];
   const FIRMWARE_BASE = `/firmware/${dev.folder}`;
   const [busy, setBusy] = useState(false);
@@ -164,6 +172,7 @@ const DeviceSetup = () => {
       busy: !!site?.busy_input_enabled, ready: !!site?.ready_input_enabled,
     };
     if (dev.scanner) cfg.title = lcdTitle(title || site?.name || '');
+    if (type === 'kiosk') cfg.input = inputMode;
     if (dev.relays) {
       cfg.relays = Math.min(dev.maxRelays, Math.max(1, site?.relay_count || 4));
       cfg.pulse = site?.pulse_ms || 1000;
@@ -404,6 +413,22 @@ const DeviceSetup = () => {
                   <option value={5}>Check every 5 s (least data)</option>
                 </select>
               </div>
+              {type === 'kiosk' && (
+                <div className="space-y-1.5">
+                  <p className="text-xs font-semibold">How customers enter their code</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([['qr', 'QR scanner'], ['keypad', 'Keypad'], ['both', 'Both']] as [InputMode, string][]).map(([m, label]) => (
+                      <button key={m} type="button" disabled={busy} onClick={() => setInputMode(m)}
+                        className={`p-2.5 rounded-xl border-2 text-xs font-bold ${inputMode === m ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary'}`}>
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-[11px] text-muted-foreground">
+                    Keypad 4x4: R1-R4 to GPIO 13, 14, 27, 26 and C1-C4 to GPIO 25, 33, 32, 23. Customer types the 6-digit code and presses #.
+                  </p>
+                </div>
+              )}
               {type !== 'aio' && dev.reports && (
                 <div className="grid grid-cols-2 gap-2">
                   <Input placeholder={`READY input GPIO (default ${type === 'relayw' ? 5 : 18})`} inputMode="numeric" value={readyPin} onChange={e => setReadyPin(e.target.value.replace(/\D/g, ''))} />
