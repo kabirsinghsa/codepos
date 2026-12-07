@@ -1,6 +1,6 @@
 {
   "name": "GES all-in-one (ESP32-S3)",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "chip": "ESP32-S3",
   "files": [
     {
@@ -24,8 +24,8 @@
     {
       "file": "app.bin",
       "address": 65536,
-      "size": 1057280,
-      "sha256": "1b3c3a4c29b2e30c4ef46e261120071f7647af2be21ceabc76d362ae5438ed91"
+      "size": 1054416,
+      "sha256": "4eb08fa3b9449fbe642d797bcbdcf9ae64e256fd7ca3d7bc23743aff80ac4e6e"
     }
   ]
 }

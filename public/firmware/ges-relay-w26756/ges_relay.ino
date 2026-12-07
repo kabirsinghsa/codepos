@@ -28,7 +28,7 @@
 #include <Preferences.h>
 #include <esp_task_wdt.h>
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.0.1"
 
 #if CONFIG_IDF_TARGET_ESP32S3
   #define BOARD_NAME "W26756"
@@ -131,7 +131,8 @@ void pollBay() {
   int code = http.GET();
   if (code != 200) { Serial.printf("[POLL] HTTP %d\n", code); http.end(); return; }
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, http.getStream());
+  String body = http.getString();   // getString() handles chunked replies; getStream() does not
+  DeserializationError err = deserializeJson(doc, body);
   http.end();
   if (err || !doc.is<JsonArray>() || doc.size() == 0) { Serial.println("[POLL] No bay row - check bay number"); return; }
 

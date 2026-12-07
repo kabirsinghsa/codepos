@@ -1,6 +1,6 @@
 {
   "name": "GES relay box (Waveshare W26756 ESP32-S3)",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "chip": "ESP32-S3",
   "files": [
     {
@@ -24,8 +24,8 @@
     {
       "file": "app.bin",
       "address": 65536,
-      "size": 1024480,
-      "sha256": "18cb26c4adb54dc58d3eb890aad1908373fc72ca7d0a623e23a3b11c5e45a251"
+      "size": 1022944,
+      "sha256": "f3cd0069ca7b4292f8caa9f9c3a42a0758caa8d530ba223e6192b6f1cab3628c"
     }
   ]
 }

@@ -30,7 +30,7 @@
 #include <esp_task_wdt.h>
 #include <time.h>
 
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.2.1"
 #define SCAN_RX 16
 #define SCAN_TX 17
 #define LCD_SDA 21
@@ -162,7 +162,8 @@ void pollMachine() {
   int code = http.GET();
   if (code != 200) { Serial.printf("[POLL] HTTP %d\n", code); http.end(); return; }
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, http.getStream());
+  String body = http.getString();   // getString() handles chunked replies; getStream() does not
+  DeserializationError err = deserializeJson(doc, body);
   http.end();
   if (err || !doc.is<JsonArray>() || doc.size() == 0) { Serial.println("[POLL] No bay row - check bay number"); return; }
   machineBusy = doc[0]["machine_busy"] | false;

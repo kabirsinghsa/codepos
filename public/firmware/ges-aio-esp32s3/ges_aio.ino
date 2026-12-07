@@ -35,7 +35,7 @@
 #include <LiquidCrystal_I2C.h>
 #include <esp_task_wdt.h>
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.1.1"
 
 // Fixed hardware
 const int  RELAY_PINS[16] = { 4, 5, 6, 7, 15, 16, 17, 18, 8, 9, 10, 11, 12, 13, 14, 21 };
@@ -271,7 +271,8 @@ void pollBay() {
   int code = http.GET();
   if (code != 200) { Serial.printf("[POLL] HTTP %d\n", code); http.end(); return; }
   JsonDocument doc;
-  DeserializationError err = deserializeJson(doc, http.getStream());
+  String body = http.getString();   // getString() handles chunked replies; getStream() does not
+  DeserializationError err = deserializeJson(doc, body);
   http.end();
   if (err || !doc.is<JsonArray>() || doc.size() == 0) { Serial.println("[POLL] No bay row - check BAY_ID"); return; }
 
