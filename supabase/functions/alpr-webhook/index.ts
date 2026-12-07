@@ -22,6 +22,9 @@ const clampRelay = (r: number | null | undefined, count: number) => {
   return n >= 1 && n <= (count || 1) ? n : 1
 }
 
+const json = (body: unknown, status: number) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+
 async function getSiteAccess(supabase: any, bayId: number) {
   const { data: site } = await supabase
     .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay').eq('bay_id', bayId).maybeSingle()
@@ -160,6 +163,7 @@ Deno.serve(async (req) => {
       .update({
         status: 'washing',
         current_relay: clampRelay(access.site.package_relay, access.site.relay_count),
+        current_relays: [clampRelay(access.site.package_relay, access.site.relay_count)],
         current_wash_name: 'Package Wash',
         pulse_ms: access.site.pulse_ms || 1000,
         current_wash_type: relayWashType,

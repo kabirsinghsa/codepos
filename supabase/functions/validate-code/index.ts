@@ -18,16 +18,29 @@ const GRACE_MS = 30_000   // after a start, give the PLC time to raise its busy 
 const STALE_MS = 60_000   // busy reports older than this = ESP32 offline, fall back to the timer
 async function bayAvailability(supabase: any, bayId: number, site: any) {
   const { data: bay } = await supabase.from('wash_bay_status')
-    .select('machine_busy, busy_updated_at, locked_until, last_started_at').eq('id', bayId).maybeSingle()
+    .select('machine_busy, busy_updated_at, machine_ready, ready_updated_at, locked_until, last_started_at').eq('id', bayId).maybeSingle()
   const now = Date.now()
   const started = bay?.last_started_at ? Date.parse(bay.last_started_at) : 0
   if (started && now - started < GRACE_MS) return { ok: false, wait: Math.ceil((GRACE_MS - (now - started)) / 1000) }
+  // Machine READY signal: codes are only accepted while the machine says it is ready
+  if (site.ready_input_enabled) {
+    const readyFresh = bay?.ready_updated_at && now - Date.parse(bay.ready_updated_at) < STALE_MS
+    if (!readyFresh) return { ok: false, wait: null, notReady: true, offline: true }
+    if (bay.machine_busy) return { ok: false, wait: null }
+    if (!bay.machine_ready) return { ok: false, wait: null, notReady: true }
+    return { ok: true }
+  }
   const fresh = site.busy_input_enabled && bay?.busy_updated_at && now - Date.parse(bay.busy_updated_at) < STALE_MS
   if (fresh) return bay.machine_busy ? { ok: false, wait: null } : { ok: true }
   const until = bay?.locked_until ? Date.parse(bay.locked_until) : 0
   if (until > now) return { ok: false, wait: Math.ceil((until - now) / 1000) }
   return { ok: true }
 }
+const notReadyResponse = (offline: boolean) => new Response(
+  JSON.stringify({ valid: false, not_ready: true,
+    error: offline ? 'Machine controller offline. Please call the attendant. Your code has not been used.'
+                   : 'Machine not ready. Please wait. Your code has not been used.' }),
+  { status: 423, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 const busyResponse = (wait: number | null) => new Response(
   JSON.stringify({ valid: false, busy: true, wait_seconds: wait,
     error: wait ? `Machine busy. Please wait about ${wait >= 90 ? Math.ceil(wait / 60) + ' min' : wait + ' sec'}. Your code has not been used.` : 'Machine busy, please wait. Your code has not been used.' }),
@@ -39,7 +52,7 @@ const lockFields = (durationSec: number) => ({
 
 async function getSiteAccess(supabase: any, bayId: number) {
   const { data: site } = await supabase
-    .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay, busy_input_enabled, package_duration_seconds').eq('bay_id', bayId).maybeSingle()
+    .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay, busy_input_enabled, package_duration_seconds, ready_input_enabled').eq('bay_id', bayId).maybeSingle()
   if (!site) return null
   const { data: links } = await supabase
     .from('site_links').select('site_id, linked_site_id')
@@ -126,7 +139,7 @@ Deno.serve(async (req) => {
 
     // Codes are 6 digits, so different sites may issue the same number: fetch candidates and pick the right one
     const availability = await bayAvailability(supabase, targetBayId, access.site)
-    if (!availability.ok) return busyResponse(availability.wait)
+    if (!availability.ok) return (availability as any).notReady ? notReadyResponse(!!(availability as any).offline) : busyResponse(availability.wait)
 
     const { data: candidates, error: fetchError } = await supabase
       .from('wash_codes')
@@ -171,6 +184,7 @@ Deno.serve(async (req) => {
             .update({
               status: 'washing',
               current_relay: clampRelay(LEGACY_RELAY[masterResult.wash_type], access.site.relay_count),
+              current_relays: [clampRelay(LEGACY_RELAY[masterResult.wash_type], access.site.relay_count)],
               current_wash_name: 'Package Wash',
               pulse_ms: access.site.pulse_ms || 1000,
               ...lockFields(access.site.package_duration_seconds ?? 600),
@@ -218,6 +232,11 @@ Deno.serve(async (req) => {
       if (sw) durationSec = sw.duration_seconds
     }
     const relay = clampRelay(washCode.relay_number ?? LEGACY_RELAY[washCode.wash_type], access.site.relay_count)
+    // Programme relay + vehicle option relays, all switched together
+    const relays: number[] = Array.from(new Set(
+      (Array.isArray(washCode.relays) && washCode.relays.length ? washCode.relays : [relay])
+        .map((r: number) => clampRelay(r, access.site.relay_count))
+    ))
     const washName = washCode.wash_name || `${String(washCode.wash_type).charAt(0).toUpperCase()}${String(washCode.wash_type).slice(1)} Wash`
 
     if (!updateError) {
@@ -226,6 +245,7 @@ Deno.serve(async (req) => {
         .update({
           status: 'washing',
           current_relay: relay,
+          current_relays: relays,
           current_wash_name: washName,
           ...lockFields(durationSec),
           pulse_ms: access.site.pulse_ms || 1000,
@@ -243,6 +263,7 @@ Deno.serve(async (req) => {
         wash_type: washCode.wash_type,
         wash_name: washName,
         relay,
+        relays,
         code: washCode.code,
         wash_id: uniqueWashId
       }),

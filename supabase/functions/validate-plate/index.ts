@@ -27,10 +27,15 @@ const GRACE_MS = 30_000   // after a start, give the PLC time to raise its busy 
 const STALE_MS = 60_000   // busy reports older than this = ESP32 offline, fall back to the timer
 async function bayAvailability(supabase: any, bayId: number, site: any) {
   const { data: bay } = await supabase.from('wash_bay_status')
-    .select('machine_busy, busy_updated_at, locked_until, last_started_at').eq('id', bayId).maybeSingle()
+    .select('machine_busy, busy_updated_at, machine_ready, ready_updated_at, locked_until, last_started_at').eq('id', bayId).maybeSingle()
   const now = Date.now()
   const started = bay?.last_started_at ? Date.parse(bay.last_started_at) : 0
   if (started && now - started < GRACE_MS) return { ok: false, wait: Math.ceil((GRACE_MS - (now - started)) / 1000) }
+  if (site.ready_input_enabled) {
+    const readyFresh = bay?.ready_updated_at && now - Date.parse(bay.ready_updated_at) < STALE_MS
+    if (!readyFresh || bay.machine_busy || !bay.machine_ready) return { ok: false, wait: null }
+    return { ok: true }
+  }
   const fresh = site.busy_input_enabled && bay?.busy_updated_at && now - Date.parse(bay.busy_updated_at) < STALE_MS
   if (fresh) return bay.machine_busy ? { ok: false, wait: null } : { ok: true }
   const until = bay?.locked_until ? Date.parse(bay.locked_until) : 0
@@ -48,7 +53,7 @@ const lockFields = (durationSec: number) => ({
 
 async function getSiteAccess(supabase: any, bayId: number) {
   const { data: site } = await supabase
-    .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay, busy_input_enabled, package_duration_seconds').eq('bay_id', bayId).maybeSingle()
+    .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay, busy_input_enabled, package_duration_seconds, ready_input_enabled').eq('bay_id', bayId).maybeSingle()
   if (!site) return null
   const { data: links } = await supabase
     .from('site_links').select('site_id, linked_site_id')
@@ -121,6 +126,7 @@ Deno.serve(async (req) => {
       .update({
         status: 'washing',
         current_relay: clampRelay(access.site.package_relay, access.site.relay_count),
+        current_relays: [clampRelay(access.site.package_relay, access.site.relay_count)],
         current_wash_name: 'Package Wash',
         pulse_ms: access.site.pulse_ms || 1000,
         ...lockFields(access.site.package_duration_seconds ?? 600),
