@@ -1,3 +1,4 @@
+import ColorModeToggle from '@/components/ColorModeToggle';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
@@ -60,15 +61,15 @@ const Login = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      {/* Ambient glow */}
-      <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-primary/5 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute top-0 inset-x-0 h-1" style={{ background: 'var(--gradient-edge)' }} />
+      <ColorModeToggle className="absolute top-4 right-4 z-20" />
 
       <div className="w-full max-w-sm relative z-10">
         <div className="text-center mb-8">
           <div className="inline-flex p-3.5 rounded-2xl gradient-primary text-white shadow-lg mb-4">
-            <Droplets className="w-7 h-7" />
+            <Droplets className="w-7 h-7 ges-drop" />
           </div>
-          <h1 className="text-xl font-bold uppercase tracking-tight">GES Code Controller</h1>
+          <h1 className="ges-word text-4xl leading-tight">GES Code Controller</h1>
           <p className="text-sm text-muted-foreground mt-1">{isSignUp ? 'Create your account' : 'Sign in to continue'}</p>
         </div>
 

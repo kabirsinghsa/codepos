@@ -4,6 +4,7 @@ import { WashTypeCard } from '@/components/WashTypeCard';
 import { CodeDisplay } from '@/components/CodeDisplay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import ColorModeToggle from '@/components/ColorModeToggle';
 import { Zap, Plus, Settings, Loader2, BarChart3, LogOut, Users, DollarSign, Droplets, Car, ShoppingCart, Package, MapPin, ClipboardList, QrCode, Save, Printer, CreditCard } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -368,16 +369,17 @@ const Index = () => {
                 <img src={siteLogo} alt="Site logo" className="w-11 h-11 rounded-xl object-contain bg-white border border-border shadow-sm" />
               ) : (
                 <div className="p-2.5 rounded-xl gradient-primary text-white shadow-lg">
-                  <Droplets className="w-5 h-5" />
+                  <Droplets className="w-5 h-5 ges-drop" />
                 </div>
               )}
               <div>
-                <h1 className="text-lg font-bold uppercase tracking-tight">{siteName || businessName}</h1>
-                <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-widest">Command Center</p>
+                <h1 className="text-xl font-semibold leading-tight">{siteName || businessName}</h1>
+                <p className="ges-word text-sm leading-none mt-0.5">GES Code Controller</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2">
+              <ColorModeToggle />
               {shopEnabled && (
                 <button onClick={() => navigate('/pos')} className="p-2.5 rounded-xl bg-secondary border border-border text-primary hover:bg-primary/10 transition-all" title="Shop POS">
                   <ShoppingCart className="w-4 h-4" />

@@ -2,6 +2,9 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import "./index.css";
 import { registerSW } from "virtual:pwa-register";
+import { applyColorMode, getColorMode } from "./lib/colorMode";
+
+applyColorMode(getColorMode());
 
 // Installed app: check for a new version on open, when brought back to the front,
 // and every 5 minutes. With autoUpdate the page reloads itself onto the new version.
