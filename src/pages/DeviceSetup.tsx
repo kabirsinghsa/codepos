@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Cpu, Loader2, PlugZap, Send, Info, Zap } from 'lucide-react';
+import { ArrowLeft, Cpu, Loader2, PlugZap, Send, Info, Zap, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { ESPLoader, Transport } from 'esptool-js';
 import { supabase } from '@/integrations/supabase/client';
@@ -146,6 +146,7 @@ const DeviceSetup = () => {
   const dev = DEVICES[type];
   const FIRMWARE_BASE = `/firmware/${dev.folder}`;
   const [busy, setBusy] = useState(false);
+  const [eraseFirst, setEraseFirst] = useState(true);
   const [progress, setProgress] = useState<number | null>(null);
   const [log, setLog] = useState<string[]>([]);
   const logRef = useRef<HTMLDivElement>(null);
@@ -293,6 +294,12 @@ const DeviceSetup = () => {
       const chip = await loader.main();
       addLog('Chip: ' + chip);
       if (!dev.chip.test(chip)) throw new Error(`This is a ${chip}. The ${dev.short} firmware needs an ${dev.chipName}. Choose the right device type.`);
+      if (eraseFirst) {
+        addLog('Erasing the whole ESP32 first (old sketch and saved settings). This takes 10-30 seconds...');
+        setProgress(2);
+        await loader.eraseFlash();
+        addLog('Erase done.');
+      }
       await loader.writeFlash({
         fileArray, flashMode: 'keep', flashFreq: 'keep', flashSize: 'keep', eraseAll: false, compress: true,
         reportProgress: (i: number, written: number, total: number) => {
@@ -317,6 +324,34 @@ const DeviceSetup = () => {
     } catch (e: any) {
       addLog('ERROR: ' + (e?.message || String(e)));
       toast.error(e?.message || 'Flashing failed');
+    } finally {
+      if (transport) { try { await transport.disconnect(); } catch { /* ignore */ } }
+      setBusy(false);
+    }
+  };
+
+  /** Wipe the whole ESP32: old sketch, WiFi and settings. Nothing is written afterwards. */
+  const eraseOnly = async () => {
+    if (!port) { toast.error('Connect the ESP32 first'); return; }
+    if (!window.confirm('Erase everything on this ESP32? The firmware and its settings will be wiped. You will need to press Flash afterwards.')) return;
+    setBusy(true); setProgress(null);
+    let transport: any = null;
+    try {
+      transport = new Transport(port, false);
+      const loader = new ESPLoader({
+        transport, baudrate: 460800, romBaudrate: 115200,
+        terminal: { clean: () => {}, writeLine: (d: string) => addLog(d), write: (d: string) => addLog(d) },
+      });
+      addLog('Connecting to the chip (hold BOOT if it does not connect)...');
+      addLog('Chip: ' + await loader.main());
+      addLog('Erasing the whole ESP32. This takes 10-30 seconds...');
+      await loader.eraseFlash();
+      await loader.after('hard_reset');
+      addLog('Erase done. The ESP32 is now empty - press Flash firmware + settings.');
+      toast.success('ESP32 erased');
+    } catch (e: any) {
+      addLog('ERROR: ' + (e?.message || String(e)));
+      toast.error(e?.message || 'Erase failed');
     } finally {
       if (transport) { try { await transport.disconnect(); } catch { /* ignore */ } }
       setBusy(false);
@@ -460,7 +495,18 @@ const DeviceSetup = () => {
                 <Button variant="ghost" className="gap-2" onClick={readInfo} disabled={!supported || busy || !port}>
                   <Info className="w-4 h-4" /> Read device info
                 </Button>
+                <Button variant="ghost" className="gap-2 text-destructive hover:text-destructive" onClick={eraseOnly} disabled={!supported || busy || !port}>
+                  <Trash2 className="w-4 h-4" /> Erase ESP32
+                </Button>
               </div>
+              <label className="flex items-start gap-2.5 rounded-xl border border-border bg-secondary/40 p-3 text-sm cursor-pointer">
+                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[hsl(var(--primary))]" checked={eraseFirst} disabled={busy}
+                  onChange={e => setEraseFirst(e.target.checked)} />
+                <span>
+                  <b>Erase the ESP32 before flashing</b>
+                  <span className="block text-xs text-muted-foreground">Wipes any old sketch and saved settings first, so the board starts clean. Adds 10-30 seconds. Recommended for a new or reused board.</span>
+                </span>
+              </label>
               {progress !== null && (
                 <div className="w-full h-3 rounded-full bg-secondary overflow-hidden" aria-label="Flash progress">
                   <div className="h-full bg-primary transition-all" style={{ width: `${progress}%` }} />

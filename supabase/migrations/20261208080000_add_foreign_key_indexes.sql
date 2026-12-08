@@ -1,0 +1,12 @@
+-- Indexes for foreign keys (Supabase performance advisor)
+CREATE INDEX IF NOT EXISTS idx_package_orders_customer_id ON public.package_orders(customer_id);
+CREATE INDEX IF NOT EXISTS idx_package_orders_site_id ON public.package_orders(site_id);
+CREATE INDEX IF NOT EXISTS idx_package_wash_logs_package_id ON public.package_wash_logs(package_id);
+CREATE INDEX IF NOT EXISTS idx_package_wash_logs_site_id ON public.package_wash_logs(site_id);
+CREATE INDEX IF NOT EXISTS idx_pos_inventory_site_id ON public.pos_inventory(site_id);
+CREATE INDEX IF NOT EXISTS idx_pos_transaction_items_transaction_id ON public.pos_transaction_items(transaction_id);
+CREATE INDEX IF NOT EXISTS idx_pos_transactions_created_by ON public.pos_transactions(created_by);
+CREATE INDEX IF NOT EXISTS idx_profiles_site_id ON public.profiles(site_id);
+CREATE INDEX IF NOT EXISTS idx_site_links_linked_site_id ON public.site_links(linked_site_id);
+CREATE INDEX IF NOT EXISTS idx_wash_codes_site_wash_id ON public.wash_codes(site_wash_id);
+CREATE INDEX IF NOT EXISTS idx_wash_packages_site_id ON public.wash_packages(site_id);
