@@ -30,7 +30,7 @@
 #include <esp_task_wdt.h>
 #include <time.h>
 
-#define FW_VERSION "1.2.2"
+#define FW_VERSION "1.2.3"
 #define SCAN_RX 16
 #define SCAN_TX 17
 #define LCD_SDA 21
@@ -379,7 +379,8 @@ void loop() {
   static bool ntpStarted = false;
   if (!ntpStarted && WiFi.status() == WL_CONNECTED) { configTime(0, 0, "pool.ntp.org", "time.google.com"); ntpStarted = true; }
   if (resetAt && millis() > resetAt) { resetAt = 0; if (WiFi.status() == WL_CONNECTED) resetBayIdle(); }
-  if ((USE_BUSY || USE_READY) && WiFi.status() == WL_CONNECTED && millis() - lastPoll >= POLL_MS) { lastPoll = millis(); pollMachine(); }
+  // machine state for the idle screen every 10 s (a scan always checks it fresh) - keeps server traffic low
+  if ((USE_BUSY || USE_READY) && WiFi.status() == WL_CONNECTED && millis() - lastPoll >= max(POLL_MS, 10000UL)) { lastPoll = millis(); pollMachine(); }
   if (showUntil && millis() > showUntil) { showUntil = 0; keyBuf = ""; showIdle(true); }
   if (!showUntil) showIdle();
   delay(10);

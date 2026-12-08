@@ -1,6 +1,6 @@
 {
   "name": "GES scanner box (ESP32)",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "chip": "ESP32",
   "files": [
     {
@@ -24,8 +24,8 @@
     {
       "file": "app.bin",
       "address": 65536,
-      "size": 1093216,
-      "sha256": "4b35bc7a3b914c262d224ffc9535ae7d25f706f23e3b2d408edf1a4f6dfc13e8"
+      "size": 1093232,
+      "sha256": "f4726cafd54021a2aa475b7aa7b0383b19e451ad9daa9f303081ee62e0635e9f"
     }
   ]
 }
