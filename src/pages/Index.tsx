@@ -489,10 +489,12 @@ const Index = () => {
           </motion.section>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
           {/* Left Panel: Configuration */}
-          <div className="lg:col-span-7 space-y-6">
-            <section className="premium-card p-6 space-y-6">
+          <div className="lg:col-span-12">
+            <section className="premium-card p-5 grid grid-cols-1 lg:grid-cols-2 gap-x-6 gap-y-5">
+              {/* Column 1: what wash */}
+              <div className="space-y-5">
               {(!siteWashes.length || vehiclePricing) && (
               <div className="space-y-3">
                 <h2 className="section-label pl-1">01 — Vehicle Category</h2>
@@ -545,6 +547,10 @@ const Index = () => {
                 </div>
               )}
 
+              </div>
+
+              {/* Column 2: extras, client and generate */}
+              <div className="space-y-5 lg:flex lg:flex-col lg:space-y-0 lg:gap-5">
               {extras.length > 0 && (
                 <div className="space-y-3">
                   <h2 className="section-label pl-1">Extras (optional)</h2>
@@ -580,15 +586,16 @@ const Index = () => {
                 </div>
               </div>
 
-              <Button onClick={handleGenerate} disabled={generating} className="w-full h-16 rounded-xl gradient-primary text-white font-semibold uppercase tracking-wider shadow-lg border-0 group">
-                {generating ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5 group-hover:rotate-90 transition-transform" />}
-                Generate Access Code
+              <Button onClick={handleGenerate} disabled={generating} className="w-full h-14 lg:mt-auto rounded-xl gradient-primary text-white font-semibold uppercase tracking-wider shadow-lg border-0 group">
+                {generating ? <Loader2 className="w-5 h-5 animate-spin" /> : <Plus className="w-5 h-5" />}
+                Generate Access Code · R{Number(totalPrice || 0).toFixed(2)}
               </Button>
+              </div>
             </section>
           </div>
 
           {/* Right Panel: newest code only; the full list is on the Codes page */}
-          <div className="lg:col-span-5 space-y-3">
+          <div className="lg:col-span-12 space-y-2">
             <div className="flex items-center justify-between px-1">
               <h2 className="section-label">New code</h2>
               <button type="button" onClick={() => navigate('/codes')} className="text-xs font-semibold text-primary hover:underline">
