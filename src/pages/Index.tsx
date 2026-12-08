@@ -357,7 +357,6 @@ const Index = () => {
     }
   };
 
-  const filteredCodes = codes.filter((c) => filter === 'all' || getCodeStatus(c) === filter);
   const activeCount = codes.filter((c) => getCodeStatus(c) === 'active').length;
 
   if (loading) {
@@ -588,28 +587,21 @@ const Index = () => {
             </section>
           </div>
 
-          {/* Right Panel: Feed */}
-          <div className="lg:col-span-5 space-y-4">
+          {/* Right Panel: newest code only; the full list is on the Codes page */}
+          <div className="lg:col-span-5 space-y-3">
             <div className="flex items-center justify-between px-1">
-              <h2 className="section-label">Live Code Feed</h2>
-              <div className="flex gap-1">
-                {(['all', 'active', 'used'] as FilterType[]).map((f) => (
-                  <button key={f} onClick={() => setFilter(f)} className={`px-3 py-1 rounded-lg text-[9px] font-semibold uppercase tracking-wider border transition-all ${filter === f ? 'gradient-primary border-primary/50 text-white' : 'bg-secondary border-border text-muted-foreground hover:text-foreground'}`}>
-                    {f}
-                  </button>
-                ))}
+              <h2 className="section-label">New code</h2>
+              <button type="button" onClick={() => navigate('/codes')} className="text-xs font-semibold text-primary hover:underline">
+                View all codes →
+              </button>
+            </div>
+            {codes.length === 0 ? (
+              <div className="premium-card py-14 text-center text-sm text-muted-foreground">
+                {loading ? 'Loading…' : 'No codes yet. Generate one and it will show here.'}
               </div>
-            </div>
-
-            <div className="space-y-3 overflow-y-auto max-h-[800px] pr-1">
-              {filteredCodes.length === 0 ? (
-                <div className="py-20 text-center text-muted-foreground/40 uppercase text-[10px] font-medium tracking-widest">No matching transactions</div>
-              ) : (
-                filteredCodes.map((code) => (
-                  <CodeDisplay key={code.id} code={code} onMarkUsed={handleMarkUsed} isAdmin={isAdmin} businessPhone={businessPhone} businessName={businessName} receiptFooter={receiptFooter} siteName={siteName} />
-                ))
-              )}
-            </div>
+            ) : (
+              <CodeDisplay key={codes[0].id} code={codes[0]} onMarkUsed={handleMarkUsed} isAdmin={isAdmin} businessPhone={businessPhone} businessName={businessName} receiptFooter={receiptFooter} siteName={siteName} />
+            )}
           </div>
         </div>
       </main>

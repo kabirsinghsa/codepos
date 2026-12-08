@@ -7,6 +7,7 @@ import { AuthProvider } from "@/hooks/useAuth";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import AdminRoute from "@/components/AdminRoute";
 import Index from "./pages/Index";
+import Codes from "./pages/Codes";
 import Kiosk from "./pages/Kiosk";
 
 import Reports from "./pages/Reports";
@@ -44,6 +45,7 @@ const App = () => (
             <Route path="/my-codes" element={<MyCodes />} />
             <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />
             
+            <Route path="/codes" element={<ProtectedRoute><Codes /></ProtectedRoute>} />
             <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
             <Route path="/users" element={<AdminRoute><UserManagement /></AdminRoute>} />
             <Route path="/payments" element={<AdminRoute><Payments /></AdminRoute>} />
