@@ -2,90 +2,91 @@
 @tailwind components;
 @tailwind utilities;
 
-@import url('https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
 
 @layer base {
-  /* GES Code Controller - slate top bar with a water/spark edge, clean work surfaces,
-     condensed signage headings over IBM Plex Sans. Light and dark mode. */
+  /* GES Code Controller - GES Pulse family: deep navy, GES orange, coloured icon tiles.
+     Dark is the default; light mode keeps the same orange and tiles on clean white. */
   :root {
-    --background: 210 17% 96%;          /* #F2F4F6 paper */
-    --foreground: 214 28% 15%;          /* #1B2430 slate ink */
+    --background: 220 33% 96%;          /* #F2F5F9 */
+    --foreground: 222 30% 13%;          /* #161E2B */
     --card: 0 0% 100%;
-    --card-foreground: 214 28% 15%;
+    --card-foreground: 222 30% 13%;
     --popover: 0 0% 100%;
-    --popover-foreground: 214 28% 15%;
-    --primary: 199 86% 32%;             /* GES water blue */
+    --popover-foreground: 222 30% 13%;
+    --primary: 17 74% 49%;              /* GES orange #DA5A22 */
     --primary-foreground: 0 0% 100%;
-    --secondary: 210 20% 94%;
-    --secondary-foreground: 214 28% 18%;
-    --muted: 210 20% 94%;
-    --muted-foreground: 213 12% 40%;
-    --accent: 205 55% 94%;
-    --accent-foreground: 199 86% 26%;
-    --destructive: 4 71% 41%;
+    --secondary: 222 24% 93%;
+    --secondary-foreground: 222 30% 18%;
+    --muted: 222 24% 94%;
+    --muted-foreground: 222 14% 42%;
+    --accent: 20 90% 95%;
+    --accent-foreground: 17 74% 40%;
+    --destructive: 0 72% 46%;
     --destructive-foreground: 0 0% 100%;
-    --border: 213 17% 89%;
-    --input: 214 15% 81%;
-    --ring: 199 86% 38%;
-    --radius: 0.625rem;
+    --border: 222 22% 88%;
+    --input: 222 18% 82%;
+    --ring: 17 80% 52%;
+    --radius: 0.875rem;
 
-    --wash-basic: 199 84% 38%;
-    --wash-standard: 146 46% 33%;
-    --wash-premium: 248 55% 52%;
-    --wash-ultimate: 36 72% 42%;
-    --success: 146 46% 33%;
+    --wash-basic: 199 84% 42%;
+    --wash-standard: 142 60% 38%;
+    --wash-premium: 262 70% 58%;
+    --wash-ultimate: 17 80% 52%;
+    --success: 142 60% 36%;
     --success-foreground: 0 0% 100%;
-    --signal: 38 91% 55%;               /* signal amber - used sparingly */
+    --signal: 17 80% 52%;
+    --label: 224 22% 48%;               /* section labels */
 
     --font-mono: 'JetBrains Mono', ui-monospace, monospace;
-    --font-sans: 'IBM Plex Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-head: 'Barlow Semi Condensed', 'Arial Narrow', ui-sans-serif, sans-serif;
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-head: 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-    --bar: 214 28% 15%;                 /* top bar */
+    --bar: 231 42% 14%;                 /* navy top bar #141A33 (same in both modes) */
     --glass-bg: 0 0% 100%;
-    --glass-border: 213 17% 89%;
-    --gradient-primary: linear-gradient(135deg, hsl(199 86% 34%), hsl(211 60% 26%));
-    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%), hsl(210 17% 96%));
-    --gradient-edge: linear-gradient(90deg, #FFC300, #FF8A00, #3A86FF, #2EC4B6);
-    --shadow-sm: 0 1px 2px rgba(27, 36, 48, 0.06);
-    --shadow-md: 0 6px 20px rgba(27, 36, 48, 0.08), 0 1px 3px rgba(27, 36, 48, 0.05);
-    --shadow-lg: 0 18px 40px rgba(27, 36, 48, 0.14), 0 2px 6px rgba(27, 36, 48, 0.06);
-    --shadow-glow: 0 0 0 3px hsl(199 86% 32% / 0.12);
+    --glass-border: 222 22% 88%;
+    --gradient-primary: linear-gradient(135deg, hsl(20 86% 56%), hsl(14 76% 46%));
+    --gradient-surface: linear-gradient(180deg, hsl(0 0% 100%), hsl(220 33% 96%));
+    --gradient-edge: linear-gradient(90deg, hsl(17 80% 52%), hsl(17 80% 52%));
+    --shadow-sm: 0 1px 2px rgba(22, 30, 43, 0.06), 0 1px 3px rgba(22, 30, 43, 0.04);
+    --shadow-md: 0 8px 24px -8px rgba(22, 30, 43, 0.16), 0 2px 4px rgba(22, 30, 43, 0.05);
+    --shadow-lg: 0 18px 40px rgba(22, 30, 43, 0.16);
+    --shadow-glow: 0 0 0 3px hsl(17 80% 52% / 0.15);
     --shadow-elevated: var(--shadow-md);
   }
 
   .dark {
     color-scheme: dark;
-    --background: 215 30% 8%;           /* #0E131A */
-    --foreground: 213 30% 93%;          /* #E7ECF2 */
-    --card: 215 28% 11%;                /* #141B24 */
-    --card-foreground: 213 30% 93%;
-    --popover: 215 28% 11%;
-    --popover-foreground: 213 30% 93%;
-    --primary: 199 75% 52%;
-    --primary-foreground: 215 30% 8%;
-    --secondary: 213 27% 14%;
-    --secondary-foreground: 213 30% 90%;
-    --muted: 213 27% 14%;
-    --muted-foreground: 213 14% 66%;
-    --accent: 210 40% 17%;
-    --accent-foreground: 199 75% 70%;
-    --destructive: 5 100% 70%;
-    --destructive-foreground: 215 30% 8%;
-    --border: 213 22% 19%;
-    --input: 213 19% 27%;
-    --ring: 199 75% 52%;
-    --success: 151 50% 53%;
-    --success-foreground: 215 30% 8%;
-    --wash-standard: 151 50% 45%;
-    --bar: 216 33% 6%;
-    --glass-bg: 215 28% 11%;
-    --glass-border: 213 22% 19%;
-    --gradient-primary: linear-gradient(135deg, hsl(199 80% 42%), hsl(211 62% 34%));
+    --background: 218 30% 7%;           /* #0C1118 */
+    --foreground: 220 30% 94%;
+    --card: 216 26% 12%;                /* #161E28 */
+    --card-foreground: 220 30% 94%;
+    --popover: 216 26% 12%;
+    --popover-foreground: 220 30% 94%;
+    --primary: 18 78% 53%;              /* #E2622A */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 216 24% 16%;
+    --secondary-foreground: 220 30% 92%;
+    --muted: 216 24% 15%;
+    --muted-foreground: 222 18% 66%;
+    --accent: 18 50% 16%;
+    --accent-foreground: 20 90% 70%;
+    --destructive: 0 80% 62%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 216 22% 20%;
+    --input: 216 20% 26%;
+    --ring: 18 78% 55%;
+    --success: 142 55% 50%;
+    --success-foreground: 218 30% 7%;
+    --label: 224 30% 65%;
+    --bar: 232 45% 12%;                 /* #111733 */
+    --glass-bg: 216 26% 12%;
+    --glass-border: 216 22% 20%;
+    --gradient-primary: linear-gradient(135deg, hsl(20 86% 57%), hsl(14 76% 47%));
     --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.35);
+    --shadow-md: 0 10px 28px -10px rgba(0, 0, 0, 0.6);
     --shadow-lg: 0 18px 40px rgba(0, 0, 0, 0.5);
-    --shadow-glow: 0 0 0 3px hsl(199 75% 52% / 0.18);
+    --shadow-glow: 0 0 0 3px hsl(18 78% 53% / 0.22);
   }
 }
 
@@ -105,7 +106,8 @@
 
   h1, h2, h3 {
     font-family: var(--font-head);
-    letter-spacing: 0.01em;
+    font-weight: 700;
+    letter-spacing: -0.01em;
   }
 
   ::selection {
@@ -145,42 +147,55 @@
   }
 
   /* Header: white bar with the GES ocean stripe on top */
-  /* Slate top bar with the GES water/spark edge. Colours inside are re-pointed to light-on-dark. */
+  /* Navy top bar (same in light and dark), white text inside. */
   .glass-header {
     background: hsl(var(--bar));
-    border-bottom: 3px solid transparent;
-    border-image: var(--gradient-edge) 1;
-    box-shadow: 0 6px 18px -12px rgba(0, 0, 0, 0.45);
+    border-bottom: 1px solid hsl(0 0% 100% / 0.08);
+    box-shadow: 0 8px 20px -14px rgba(0, 0, 0, 0.6);
     color: #fff;
     --foreground: 0 0% 100%;
-    --muted-foreground: 211 17% 80%;
-    --secondary: 0 0% 100% / 0.08;
+    --muted-foreground: 226 30% 76%;
+    --secondary: 0 0% 100% / 0.07;
     --secondary-foreground: 0 0% 100%;
-    --border: 0 0% 100% / 0.18;
-    --input: 0 0% 100% / 0.22;
-    --card: 0 0% 100% / 0.06;
+    --border: 0 0% 100% / 0.12;
+    --input: 0 0% 100% / 0.18;
+    --card: 0 0% 100% / 0.05;
     --card-foreground: 0 0% 100%;
-    --primary: 199 80% 62%;
     --accent: 0 0% 100% / 0.1;
     --accent-foreground: 0 0% 100%;
-    --destructive: 5 100% 72%;
+    --label: 226 34% 72%;
+    --destructive: 0 85% 70%;
   }
-  .glass-header select option { color: #1B2430; background: #fff; }
+  .glass-header select option { color: #161E2B; background: #fff; }
 
-  /* Animated brand wordmark */
-  .ges-word {
-    font-family: var(--font-head);
-    font-weight: 700;
-    background: linear-gradient(90deg, #FFC300, #FF8A00, #3A86FF, #2EC4B6, #FFC300);
-    background-size: 300% 100%;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    animation: ges-shift 10s linear infinite;
+  /* Brand wordmark: "GES" in orange, the rest white/ink. No animation. */
+  .ges-word { font-weight: 800; letter-spacing: -0.01em; }
+  .ges-word b { color: hsl(var(--primary)); font-weight: 800; }
+
+  /* Coloured icon tiles (GES Pulse style) */
+  .icon-tile {
+    @apply inline-flex items-center justify-center shrink-0 rounded-xl text-white;
+    width: 2.75rem; height: 2.75rem;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.25), 0 6px 14px -6px var(--tile-shadow, rgba(0,0,0,0.4));
   }
-  @keyframes ges-shift { to { background-position: 300% 0; } }
-  .ges-drop { animation: ges-bob 2.6s ease-in-out infinite; }
-  @keyframes ges-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  .icon-tile svg { width: 1.25rem; height: 1.25rem; }
+  .tile-orange { background: linear-gradient(140deg, #F38A4E, #DA5A22); --tile-shadow: rgba(218,90,34,.55); }
+  .tile-amber  { background: linear-gradient(140deg, #FBBF24, #E39410); --tile-shadow: rgba(227,148,16,.5); }
+  .tile-green  { background: linear-gradient(140deg, #4ADE80, #16A34A); --tile-shadow: rgba(22,163,74,.5); }
+  .tile-teal   { background: linear-gradient(140deg, #2DD4BF, #0F9488); --tile-shadow: rgba(15,148,136,.5); }
+  .tile-cyan   { background: linear-gradient(140deg, #22D3EE, #0891B2); --tile-shadow: rgba(8,145,178,.5); }
+  .tile-blue   { background: linear-gradient(140deg, #60A5FA, #2563EB); --tile-shadow: rgba(37,99,235,.5); }
+  .tile-indigo { background: linear-gradient(140deg, #818CF8, #4F46E5); --tile-shadow: rgba(79,70,229,.5); }
+  .tile-purple { background: linear-gradient(140deg, #C084FC, #9333EA); --tile-shadow: rgba(147,51,234,.5); }
+  .tile-navy   { background: linear-gradient(140deg, #3B4785, #232B5C); --tile-shadow: rgba(35,43,92,.5); }
+
+  /* Menu card: icon tile + label, like the GES Pulse home cards */
+  .menu-card {
+    @apply flex items-center gap-3 rounded-2xl border border-border bg-card p-3.5 text-left font-semibold text-foreground;
+    box-shadow: var(--shadow-sm);
+    transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+  }
+  .menu-card:hover { border-color: hsl(var(--primary) / 0.45); box-shadow: var(--shadow-md); }
 
   .gradient-primary {
     background: var(--gradient-primary);
@@ -191,7 +206,7 @@
   }
 
   .premium-card {
-    @apply rounded-[10px] border border-border bg-card;
+    @apply rounded-2xl border border-border bg-card;
     box-shadow: var(--shadow-sm);
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
   }
@@ -208,8 +223,8 @@
   }
 
   .section-label {
-    @apply text-[11px] font-semibold uppercase tracking-[0.12em] text-muted-foreground;
-    font-family: var(--font-head);
+    @apply text-[11px] font-semibold uppercase tracking-[0.14em];
+    color: hsl(var(--label));
   }
 
   .page-header {

@@ -1,3 +1,4 @@
+import { MachineStatusBadge, machineState, useBayStatus } from '@/components/MachineStatus';
 import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ interface Site {
   relay_count?: number;
   pulse_ms?: number;
   busy_input_enabled?: boolean;
+  ready_input_enabled?: boolean;
   logo_url?: string | null;
   shop_enabled?: boolean;
 }
@@ -33,6 +35,7 @@ const Sites = () => {
   const navigate = useNavigate();
   const { isAdmin, isSiteManager, siteId } = useAuth();
   const [sites, setSites] = useState<Site[]>([]);
+  const bayRows = useBayStatus(sites.map(s => s.bay_id));
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -373,6 +376,9 @@ const Sites = () => {
                         </span>
                         <Switch checked={site.shop_enabled !== false} onCheckedChange={(v: boolean) => toggleShop(site, v)} aria-label="Shop POS on or off" />
                       </label>
+                    )}
+                    {site.bay_id && (
+                      <MachineStatusBadge state={machineState(bayRows[site.bay_id], !!site.ready_input_enabled, !!site.busy_input_enabled)} />
                     )}
                     <div className="text-sm text-muted-foreground space-y-1">
                       {site.address && <p>📍 {site.address}</p>}

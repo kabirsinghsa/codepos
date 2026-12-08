@@ -6,13 +6,13 @@ export function getColorMode(): ColorMode {
     const saved = localStorage.getItem(KEY);
     if (saved === 'light' || saved === 'dark') return saved;
   } catch { /* ignore */ }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'dark';   // GES Pulse look: dark unless the user picks light
 }
 
 export function applyColorMode(mode: ColorMode) {
   document.documentElement.classList.toggle('dark', mode === 'dark');
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', mode === 'dark' ? '#0A0E14' : '#1B2430');
+  if (meta) meta.setAttribute('content', mode === 'dark' ? '#111733' : '#141A33');
 }
 
 export function setColorMode(mode: ColorMode) {

@@ -61,15 +61,14 @@ const Login = () => {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-background p-4 relative overflow-hidden">
-      <div className="absolute top-0 inset-x-0 h-1" style={{ background: 'var(--gradient-edge)' }} />
       <ColorModeToggle className="absolute top-4 right-4 z-20" />
 
       <div className="w-full max-w-sm relative z-10">
         <div className="text-center mb-8">
           <div className="inline-flex p-3.5 rounded-2xl gradient-primary text-white shadow-lg mb-4">
-            <Droplets className="w-7 h-7 ges-drop" />
+            <Droplets className="w-7 h-7" />
           </div>
-          <h1 className="ges-word text-4xl leading-tight">GES Code Controller</h1>
+          <h1 className="ges-word text-3xl leading-tight"><b>GES</b> Code Controller</h1>
           <p className="text-sm text-muted-foreground mt-1">{isSignUp ? 'Create your account' : 'Sign in to continue'}</p>
         </div>
 

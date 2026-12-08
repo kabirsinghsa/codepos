@@ -1,3 +1,4 @@
+import { MachineStatusBadge, machineState, useBayStatus } from '@/components/MachineStatus';
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { WashType, WashCode, WASH_OPTIONS, DEFAULT_PRICES, createWashCode, getCodeStatus } from '@/lib/codeGenerator';
 import { WashTypeCard } from '@/components/WashTypeCard';
@@ -86,6 +87,8 @@ const Index = () => {
   const [isMultiWash, setIsMultiWash] = useState(false);
   const [washQuantity, setWashQuantity] = useState(5);
   const [siteName, setSiteName] = useState('');
+  const [siteMachine, setSiteMachine] = useState<{ bay: number | null; ready: boolean; busy: boolean }>({ bay: null, ready: false, busy: false });
+  const bayRows = useBayStatus([siteMachine.bay]);
   const [packagesEnabled, setPackagesEnabled] = useState(false);
   const [unlimitedPackagesEnabled, setUnlimitedPackagesEnabled] = useState(false);
   const [packageExteriorPrice, setPackageExteriorPrice] = useState('500');
@@ -120,11 +123,15 @@ const Index = () => {
   useEffect(() => {
     const fetchSiteName = async () => {
       if (siteId) {
-        const { data } = await (supabase as any).from('sites').select('name, logo_url, shop_enabled').eq('id', siteId).single();
-        if (data) { setSiteName(data.name); setSiteLogo(data.logo_url || ''); setShopEnabled(data.shop_enabled !== false); }
+        const { data } = await (supabase as any).from('sites').select('name, logo_url, shop_enabled, bay_id, ready_input_enabled, busy_input_enabled').eq('id', siteId).single();
+        if (data) {
+          setSiteName(data.name); setSiteLogo(data.logo_url || ''); setShopEnabled(data.shop_enabled !== false);
+          setSiteMachine({ bay: data.bay_id ?? null, ready: !!data.ready_input_enabled, busy: !!data.busy_input_enabled });
+        }
       } else {
         setSiteName('');
         setSiteLogo('');
+        setSiteMachine({ bay: null, ready: false, busy: false });
       }
     };
     fetchSiteName();
@@ -369,12 +376,12 @@ const Index = () => {
                 <img src={siteLogo} alt="Site logo" className="w-11 h-11 rounded-xl object-contain bg-white border border-border shadow-sm" />
               ) : (
                 <div className="p-2.5 rounded-xl gradient-primary text-white shadow-lg">
-                  <Droplets className="w-5 h-5 ges-drop" />
+                  <Droplets className="w-5 h-5" />
                 </div>
               )}
               <div>
                 <h1 className="text-xl font-semibold leading-tight">{siteName || businessName}</h1>
-                <p className="ges-word text-sm leading-none mt-0.5">GES Code Controller</p>
+                <p className="ges-word text-xs leading-none mt-1 text-muted-foreground"><b>GES</b> Code Controller</p>
               </div>
             </div>
 
@@ -409,6 +416,13 @@ const Index = () => {
             </div>
           )}
 
+          {siteMachine.bay && (
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
+              <span className="section-label">Machine · Bay {siteMachine.bay}</span>
+              <MachineStatusBadge onDark state={machineState(bayRows[siteMachine.bay], siteMachine.ready, siteMachine.busy)} />
+            </div>
+          )}
+
           {/* Stat counters — visible on all screens */}
           <div className="flex gap-3 mt-3">
             <div className="flex-1 stat-card flex items-center justify-between">
@@ -432,16 +446,16 @@ const Index = () => {
       <main className="max-w-7xl mx-auto px-4 py-8 space-y-10">
         {showSettings && (
           <motion.section initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6 rounded-2xl space-y-6">
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <Button type="button" variant="outline" onClick={() => navigate('/reports')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0"><BarChart3 className="w-4 h-4 text-primary" /> Reports</Button>
-              <Button type="button" variant="outline" onClick={() => navigate('/pricing')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0"><DollarSign className="w-4 h-4 text-primary" /> Pricing</Button>
-              <Button type="button" variant="outline" onClick={() => navigate('/users')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0"><Users className="w-4 h-4 text-primary" /> Users</Button>
-              <Button type="button" variant="outline" onClick={() => navigate('/packages')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0"><Car className="w-4 h-4 text-primary" /> Packages</Button>
-              <Button type="button" variant="outline" onClick={() => navigate('/pos-products')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0"><Package className="w-4 h-4 text-primary" /> Catalog</Button>
-              <Button type="button" variant="outline" onClick={() => navigate('/sites')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0"><MapPin className="w-4 h-4 text-primary" /> Sites</Button>
-              <Button type="button" variant="outline" onClick={() => navigate('/package-orders')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0"><ClipboardList className="w-4 h-4 text-primary" /> Orders</Button>
-              <Button type="button" variant="outline" onClick={() => navigate('/payments')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0"><CreditCard className="w-4 h-4 text-primary" /> Payments</Button>
-              <Button type="button" variant="outline" onClick={() => navigate('/install')} className="h-16 flex flex-col gap-1 rounded-xl premium-card text-[10px] font-semibold uppercase tracking-wider border-0 !border-primary/30"><QrCode className="w-4 h-4 text-primary" /> Deploy</Button>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+              <button type="button" onClick={() => navigate('/reports')} className="menu-card"><span className="icon-tile tile-blue"><BarChart3 /></span>Reports</button>
+              <button type="button" onClick={() => navigate('/pricing')} className="menu-card"><span className="icon-tile tile-green"><DollarSign /></span>Pricing</button>
+              <button type="button" onClick={() => navigate('/users')} className="menu-card"><span className="icon-tile tile-indigo"><Users /></span>Users</button>
+              <button type="button" onClick={() => navigate('/packages')} className="menu-card"><span className="icon-tile tile-teal"><Car /></span>Packages</button>
+              <button type="button" onClick={() => navigate('/pos-products')} className="menu-card"><span className="icon-tile tile-amber"><Package /></span>Catalog</button>
+              <button type="button" onClick={() => navigate('/sites')} className="menu-card"><span className="icon-tile tile-orange"><MapPin /></span>Sites</button>
+              <button type="button" onClick={() => navigate('/package-orders')} className="menu-card"><span className="icon-tile tile-purple"><ClipboardList /></span>Orders</button>
+              <button type="button" onClick={() => navigate('/payments')} className="menu-card"><span className="icon-tile tile-cyan"><CreditCard /></span>Payments</button>
+              <button type="button" onClick={() => navigate('/install')} className="menu-card"><span className="icon-tile tile-navy"><QrCode /></span>Deploy</button>
             </div>
 
             <div className="border-t border-border/50 pt-6 space-y-5">
