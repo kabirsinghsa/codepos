@@ -92,7 +92,7 @@ export function MachineStatusBadge({ state, compact = false, onDark = false }: {
       <span className="relative flex h-2.5 w-2.5">
         <span className={`relative inline-flex h-2.5 w-2.5 rounded-full ${st.dot}`} />
       </span>
-      {state.label}
+      <span className={compact ? 'hidden min-[430px]:inline' : ''}>{state.label}</span>
       {!compact && <span className={`font-normal ${onDark ? 'text-white/70' : 'opacity-75'}`}>· {state.detail.replace(/^Online · /, '')}</span>}
     </span>
   );

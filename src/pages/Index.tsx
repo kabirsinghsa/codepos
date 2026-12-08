@@ -6,7 +6,7 @@ import { CodeDisplay } from '@/components/CodeDisplay';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import ColorModeToggle from '@/components/ColorModeToggle';
-import { Zap, Plus, Settings, Loader2, BarChart3, LogOut, Users, DollarSign, Droplets, Car, ShoppingCart, Package, MapPin, ClipboardList, QrCode, Save, Printer, CreditCard } from 'lucide-react';
+import { Zap, Plus, Settings, Loader2, BarChart3, LogOut, Users, DollarSign, Droplets, Car, ShoppingCart, Package, MapPin, ClipboardList, QrCode, Save, Printer, CreditCard, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from 'react-router-dom';
@@ -87,6 +87,8 @@ const Index = () => {
   const [isMultiWash, setIsMultiWash] = useState(false);
   const [washQuantity, setWashQuantity] = useState(5);
   const [siteName, setSiteName] = useState('');
+  const [headerOpen, setHeaderOpen] = useState<boolean>(() => { try { return localStorage.getItem('ges_header_open') === '1'; } catch { return false; } });
+  const toggleHeaderOpen = () => setHeaderOpen(o => { const n = !o; try { localStorage.setItem('ges_header_open', n ? '1' : '0'); } catch { /* ignore */ } return n; });
   const [siteMachine, setSiteMachine] = useState<{ bay: number | null; ready: boolean; busy: boolean }>({ bay: null, ready: false, busy: false });
   const bayRows = useBayStatus([siteMachine.bay]);
   const [packagesEnabled, setPackagesEnabled] = useState(false);
@@ -369,81 +371,80 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background text-foreground font-sans">
       <header className="page-header">
-        <div className="max-w-7xl mx-auto px-4 py-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              {siteLogo ? (
-                <img src={siteLogo} alt="Site logo" className="w-11 h-11 rounded-xl object-contain bg-white border border-border shadow-sm" />
-              ) : (
-                <div className="p-2.5 rounded-xl gradient-primary text-white shadow-lg">
-                  <Droplets className="w-5 h-5" />
+        <div className="max-w-7xl mx-auto px-3 sm:px-4">
+          {/* Compact bar: site, machine status, quick buttons */}
+          <div className="flex items-center gap-2.5 h-14">
+            {siteLogo ? (
+              <img src={siteLogo} alt="Site logo" className="w-9 h-9 rounded-lg object-contain bg-white border border-border shrink-0" />
+            ) : (
+              <div className="w-9 h-9 rounded-lg gradient-primary text-white flex items-center justify-center shrink-0">
+                <Droplets className="w-4 h-4" />
+              </div>
+            )}
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[15px] font-semibold leading-tight truncate">{siteName || businessName}</h1>
+              <p className="text-[11px] leading-tight text-muted-foreground truncate">
+                <span className="font-mono text-primary font-semibold">{activeCount}</span> active
+                <span className="mx-1 opacity-50">·</span>
+                <span className="font-mono text-primary font-semibold">{activePackagesCount}</span> pkgs
+              </p>
+            </div>
+            {siteMachine.bay && (
+              <MachineStatusBadge compact onDark state={machineState(bayRows[siteMachine.bay], siteMachine.ready, siteMachine.busy)} />
+            )}
+            {shopEnabled && (
+              <button onClick={() => navigate('/pos')} className="p-2 rounded-lg bg-secondary border border-border text-primary hover:bg-accent transition-colors" title="Shop POS" aria-label="Shop POS">
+                <ShoppingCart className="w-4 h-4" />
+              </button>
+            )}
+            <button onClick={() => setShowSettings(!showSettings)} aria-label="Settings" title="Settings"
+              className={`p-2 rounded-lg border transition-colors ${showSettings ? 'gradient-primary text-white border-transparent' : 'bg-secondary border-border text-muted-foreground hover:text-foreground'}`}>
+              <Settings className="w-4 h-4" />
+            </button>
+            <button onClick={() => toggleHeaderOpen()} aria-label={headerOpen ? 'Hide details' : 'Show details'} title={headerOpen ? 'Hide details' : 'Show details'}
+              className="p-2 rounded-lg bg-secondary border border-border text-muted-foreground hover:text-foreground transition-colors">
+              <ChevronDown className={`w-4 h-4 transition-transform ${headerOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+
+          {/* Details: hidden until opened (opens by itself when an admin still has to pick a site) */}
+          {(headerOpen || (isAdmin && !profileSiteId && !adminSiteId)) && (
+            <div className="pb-3 space-y-2.5">
+              {isAdmin && !profileSiteId && (
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-primary shrink-0" />
+                  <select
+                    value={adminSiteId || ''}
+                    onChange={e => chooseAdminSite(e.target.value)}
+                    className="flex-1 h-9 rounded-lg bg-secondary border border-border px-3 text-sm font-semibold"
+                    aria-label="Site you are selling for"
+                  >
+                    <option value="">Choose site to sell for…</option>
+                    {allSites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  </select>
                 </div>
               )}
-              <div>
-                <h1 className="text-xl font-semibold leading-tight">{siteName || businessName}</h1>
-                <p className="ges-word text-xs leading-none mt-1 text-muted-foreground"><b>GES</b> Code Controller</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <ColorModeToggle />
-              {shopEnabled && (
-                <button onClick={() => navigate('/pos')} className="p-2.5 rounded-xl bg-secondary border border-border text-primary hover:bg-primary/10 transition-all" title="Shop POS">
-                  <ShoppingCart className="w-4 h-4" />
-                </button>
+              {siteMachine.bay && (
+                <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
+                  <span className="section-label">Machine · Bay {siteMachine.bay}</span>
+                  <MachineStatusBadge onDark state={machineState(bayRows[siteMachine.bay], siteMachine.ready, siteMachine.busy)} />
+                </div>
               )}
-              <button onClick={() => setShowSettings(!showSettings)} className={`p-2.5 rounded-xl border transition-all ${showSettings ? 'gradient-primary text-white border-primary/50' : 'bg-secondary border-border text-muted-foreground hover:text-foreground'}`}>
-                <Settings className="w-4 h-4" />
-              </button>
-              <button onClick={signOut} className="p-2.5 rounded-xl bg-secondary border border-border text-destructive hover:bg-destructive/10 transition-all">
-                <LogOut className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          {isAdmin && !profileSiteId && (
-            <div className="mt-3 flex items-center gap-2">
-              <MapPin className="w-4 h-4 text-primary shrink-0" />
-              <select
-                value={adminSiteId || ''}
-                onChange={e => chooseAdminSite(e.target.value)}
-                className="flex-1 h-10 rounded-xl bg-secondary border border-border px-3 text-sm font-semibold"
-                aria-label="Site you are selling for"
-              >
-                <option value="">Choose site to sell for…</option>
-                {allSites.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </select>
+              <div className="flex items-center justify-between gap-2">
+                <p className="ges-word text-xs text-muted-foreground"><b>GES</b> Code Controller</p>
+                <div className="flex items-center gap-2">
+                  <ColorModeToggle className="!p-2" />
+                  <button onClick={signOut} className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-secondary border border-border text-sm text-destructive hover:bg-destructive/10 transition-colors">
+                    <LogOut className="w-4 h-4" /> Sign out
+                  </button>
+                </div>
+              </div>
             </div>
           )}
-
-          {siteMachine.bay && (
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
-              <span className="section-label">Machine · Bay {siteMachine.bay}</span>
-              <MachineStatusBadge onDark state={machineState(bayRows[siteMachine.bay], siteMachine.ready, siteMachine.busy)} />
-            </div>
-          )}
-
-          {/* Stat counters — visible on all screens */}
-          <div className="flex gap-3 mt-3">
-            <div className="flex-1 stat-card flex items-center justify-between">
-              <div>
-                <p className="section-label">Active Codes</p>
-                <p className="text-2xl font-bold font-mono text-primary leading-none mt-1">{activeCount}</p>
-              </div>
-              <div className="p-2 rounded-lg bg-primary/10"><QrCode className="w-4 h-4 text-primary" /></div>
-            </div>
-            <div className="flex-1 stat-card flex items-center justify-between">
-              <div>
-                <p className="section-label">Packages</p>
-                <p className="text-2xl font-bold font-mono text-primary leading-none mt-1">{activePackagesCount}</p>
-              </div>
-              <div className="p-2 rounded-lg bg-primary/10"><Car className="w-4 h-4 text-primary" /></div>
-            </div>
-          </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8 space-y-10">
+      <main className="max-w-7xl mx-auto px-3 sm:px-4 py-4 space-y-6">
         {showSettings && (
           <motion.section initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} className="glass-card p-6 rounded-2xl space-y-6">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
