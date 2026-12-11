@@ -9,8 +9,8 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import Footer from '@/components/Footer';
 
-interface SiteRow { id: string; name: string; bay_id: number | null; active: boolean }
-interface DeployLink { title: string; subtitle: string; poster: string; url: string; color: string; bg: string }
+interface SiteRow { id: string; name: string; bay_id: number | null; active: boolean; online_sales_enabled?: boolean; phone_start_enabled?: boolean; latitude?: number | null }
+interface DeployLink { title: string; subtitle: string; poster: string; url: string; color: string; bg: string; off?: string }
 
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 
@@ -24,7 +24,7 @@ const Install = () => {
 
   useEffect(() => {
     Promise.all([
-      (supabase as any).from('sites').select('id, name, bay_id, active').order('bay_id'),
+      (supabase as any).from('sites').select('id, name, bay_id, active, online_sales_enabled, phone_start_enabled, latitude').order('bay_id'),
       supabase.from('business_settings').select('value').eq('key', 'business_name').maybeSingle(),
     ]).then(([sitesRes, nameRes]: any[]) => {
       setSites(sitesRes.data || []);
@@ -46,6 +46,23 @@ const Install = () => {
         poster: 'Wash bay kiosk',
         url: `${origin}/kiosk?site_id=${b}`,
         color: 'text-primary', bg: 'bg-primary/10',
+      },
+      {
+        title: 'Customer: Buy a wash',
+        subtitle: 'Customers scan this to pay online (PayFast) and get a wash code on their phone.',
+        poster: 'Scan to buy your wash',
+        url: `${origin}/buy/${b}`,
+        color: 'text-emerald-500', bg: 'bg-emerald-500/10',
+        off: site.online_sales_enabled ? undefined : 'Buy online is switched off for this site.',
+      },
+      {
+        title: 'Customer: Start wash from phone',
+        subtitle: 'Customers stay in the car: drive in, scan this, enter the code and start.',
+        poster: 'Stay in your car - scan to start your wash',
+        url: `${origin}/go/${b}`,
+        color: 'text-violet-500', bg: 'bg-violet-500/10',
+        off: !site.phone_start_enabled ? 'Start from phone is switched off for this site.'
+          : site.latitude == null ? 'The bay location is not set yet.' : undefined,
       },
       {
         title: 'Customer: My Wash Codes',
@@ -132,12 +149,18 @@ const Install = () => {
             ))}
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {links.map(link => (
               <Card key={link.title} className="overflow-hidden border-2 hover:border-primary/40 transition-all shadow-lg rounded-[2rem]">
                 <CardHeader className={`${link.bg} border-b pb-5`}>
                   <CardTitle className={`text-sm font-black uppercase tracking-widest ${link.color}`}>{link.title}</CardTitle>
                   <p className="text-xs text-muted-foreground font-medium">{link.subtitle}</p>
+                  {link.off && (
+                    <button type="button" onClick={() => navigate(`/site-washes?site=${site!.id}`)}
+                      className="mt-2 text-left text-[11px] font-bold text-amber-600 dark:text-amber-400 underline">
+                      {link.off} Turn it on in Washes &amp; relays →
+                    </button>
+                  )}
                 </CardHeader>
                 <CardContent className="pt-6 flex flex-col items-center gap-4">
                   <div className="p-4 bg-white rounded-3xl shadow-inner border-2 border-zinc-100">
