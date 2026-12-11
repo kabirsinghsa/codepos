@@ -30,7 +30,7 @@
 #include <esp_task_wdt.h>
 #include <time.h>
 
-#define FW_VERSION "1.2.3"
+#define FW_VERSION "1.3.0"
 #define SCAN_RX 16
 #define SCAN_TX 17
 #define LCD_SDA 21
@@ -55,6 +55,7 @@ HardwareSerial Scanner(2);
 String scanBuf, serialBuf, lastCode, shownKey;
 unsigned long lastCodeAt = 0, showUntil = 0, lastPoll = 0, resetAt = 0, wifiRetryAt = 0;
 bool machineBusy = false, machineReady = false, machineOnline = false, haveState = false;
+unsigned long completeUntil = 0;   // shows WASH COMPLETE after BUSY turns off
 
 // ---------------- LCD ----------------
 String center(String t) {
@@ -76,6 +77,7 @@ String idleKey() {
   if (USE_BUSY || USE_READY) {
     if (!haveState || !machineOnline) return "offline";
     if (USE_BUSY && machineBusy) return "busy";
+    if (completeUntil && millis() < completeUntil) return "complete";
     if (USE_READY && !machineReady) return "notready";
   }
   return "scan";
@@ -88,10 +90,16 @@ void showIdle(bool force = false) {
   if (k == "nowifi") lcdLines(center(SITE_TITLE), "", center("No WiFi"), center("Reconnecting..."));
   else if (k == "offline") lcdLines(center(SITE_TITLE), "", center("MACHINE OFFLINE"), center("Call the attendant"));
   else if (k == "busy") lcdLines(center(SITE_TITLE), "", center("WASHING"), center("Please wait"));
-  else if (k == "notready") lcdLines(center(SITE_TITLE), "", center("MACHINE NOT READY"), center("Please wait"));
-  else if (USE_QR && USE_KEYPAD) lcdLines(center(SITE_TITLE), "", center("Scan QR or type code"), center("then press #"));
-  else if (USE_KEYPAD) lcdLines(center(SITE_TITLE), "", center("Type your wash code"), center("then press #"));
-  else lcdLines(center(SITE_TITLE), "", center("Scan your QR code"), center("under the scanner"));
+  else if (k == "complete") lcdLines(center(SITE_TITLE), "", center("WASH COMPLETE"), center("Please drive out"));
+  else if (k == "notready") lcdLines(center(SITE_TITLE), "", center("DRIVE IN"), center("Position your vehicle"));
+  else {
+    // car in position (READY on) or no READY signal used: ask for the code
+    String hint = (USE_QR && USE_KEYPAD) ? "Scan QR or type code" : (USE_KEYPAD ? "Type code, press #" : "Scan your QR code");
+    if (USE_READY) lcdLines(center(SITE_TITLE), "", center("IN POSITION"), center(hint));
+    else if (USE_QR && USE_KEYPAD) lcdLines(center(SITE_TITLE), "", center("Scan QR or type code"), center("then press #"));
+    else if (USE_KEYPAD) lcdLines(center(SITE_TITLE), "", center("Type your wash code"), center("then press #"));
+    else lcdLines(center(SITE_TITLE), "", center("Scan your QR code"), center("under the scanner"));
+  }
 }
 
 void showMessage(const String& title, const String& msg) {
@@ -166,7 +174,10 @@ void pollMachine() {
   DeserializationError err = deserializeJson(doc, body);
   http.end();
   if (err || !doc.is<JsonArray>() || doc.size() == 0) { Serial.println("[POLL] No bay row - check bay number"); return; }
+  bool wasBusy = machineBusy && haveState;
   machineBusy = doc[0]["machine_busy"] | false;
+  if (wasBusy && !machineBusy) completeUntil = millis() + 20000;   // wash finished -> "Please drive out"
+  if (machineBusy) completeUntil = 0;
   machineReady = doc[0]["machine_ready"] | false;
   long age = ageSeconds(USE_READY ? (doc[0]["ready_updated_at"] | "") : (doc[0]["busy_updated_at"] | ""));
   machineOnline = age <= STALE_SECONDS;
@@ -220,7 +231,7 @@ void handleScan(String raw) {
     pollMachine();   // fresh state before deciding
     if (!machineOnline) { showMessage("MACHINE OFFLINE", "Please call the attendant. Your code was NOT used."); return; }
     if (USE_BUSY && machineBusy) { showMessage("WASHING", "Machine busy washing. Please wait. Your code was NOT used."); return; }
-    if (USE_READY && !machineReady) { showMessage("NOT READY", "Machine not ready. Please wait. Your code was NOT used."); return; }
+    if (USE_READY && !machineReady) { showMessage("DRIVE IN", "Position your vehicle first. Your code was NOT used."); return; }
   }
   validateCode(code);
 }
@@ -268,7 +279,11 @@ void handleKeypad() {
   lastKey = k;
   if (!k || millis() - lastKeyAt < 60) return;
   lastKeyAt = millis();
-  if (k >= '0' && k <= '9') { if (keyBuf.length() < 6) keyBuf += k; showKeyEntry(); }
+  if (k >= '0' && k <= '9') {
+    if (USE_READY && haveState && machineOnline && !machineBusy && !machineReady) { showMessage("DRIVE IN", "Position your vehicle first, then enter your code."); return; }
+    if (keyBuf.length() < 6) keyBuf += k;
+    showKeyEntry();
+  }
   else if (k == '*' || k == 'D') { if (k == 'D' && keyBuf.length()) keyBuf.remove(keyBuf.length() - 1); else keyBuf = ""; showKeyEntry(); }
   else if (k == '#') {
     if (keyBuf.length() != 6) { showKeyEntry(); return; }
@@ -379,8 +394,8 @@ void loop() {
   static bool ntpStarted = false;
   if (!ntpStarted && WiFi.status() == WL_CONNECTED) { configTime(0, 0, "pool.ntp.org", "time.google.com"); ntpStarted = true; }
   if (resetAt && millis() > resetAt) { resetAt = 0; if (WiFi.status() == WL_CONNECTED) resetBayIdle(); }
-  // machine state for the idle screen every 10 s (a scan always checks it fresh) - keeps server traffic low
-  if ((USE_BUSY || USE_READY) && WiFi.status() == WL_CONNECTED && millis() - lastPoll >= max(POLL_MS, 10000UL)) { lastPoll = millis(); pollMachine(); }
+  // machine state for the idle screen (Drive in / In position / Washing) at the poll interval, min 3 s
+  if ((USE_BUSY || USE_READY) && WiFi.status() == WL_CONNECTED && millis() - lastPoll >= max(POLL_MS, 3000UL)) { lastPoll = millis(); pollMachine(); }
   if (showUntil && millis() > showUntil) { showUntil = 0; keyBuf = ""; showIdle(true); }
   if (!showUntil) showIdle();
   delay(10);

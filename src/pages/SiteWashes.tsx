@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Cpu, Loader2, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Cpu, Loader2, MapPin, Plus, Save, Trash2 } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -12,6 +13,7 @@ interface SiteConfig {
   id: string; name: string; bay_id: number | null;
   relay_count: number; pulse_ms: number; package_relay: number; vehicle_pricing: boolean;
   busy_input_enabled: boolean; package_duration_seconds: number; ready_input_enabled: boolean;
+  latitude: number | null; longitude: number | null; phone_start_enabled: boolean; phone_start_radius_m: number; online_sales_enabled: boolean;
 }
 interface SiteWash {
   id: string; site_id: string; name: string; description: string; relay_number: number;
@@ -42,7 +44,7 @@ const SiteWashes = () => {
 
   const load = useCallback(async () => {
     const [s, w, x, o] = await Promise.all([
-      db.from('sites').select('id, name, bay_id, relay_count, pulse_ms, package_relay, vehicle_pricing, busy_input_enabled, package_duration_seconds, ready_input_enabled').eq('id', siteParam).maybeSingle(),
+      db.from('sites').select('id, name, bay_id, relay_count, pulse_ms, package_relay, vehicle_pricing, busy_input_enabled, package_duration_seconds, ready_input_enabled, latitude, longitude, phone_start_enabled, phone_start_radius_m, online_sales_enabled').eq('id', siteParam).maybeSingle(),
       db.from('site_washes').select('*').eq('site_id', siteParam).order('sort_order').order('created_at'),
       db.from('wash_extras').select('id, site_id, name, price, active, sort_order').eq('site_id', siteParam).order('sort_order').order('name'),
       db.from('site_vehicle_options').select('id, site_id, name, relay_number, sort_order, active').eq('site_id', siteParam).order('sort_order').order('created_at'),
@@ -130,6 +132,10 @@ const SiteWashes = () => {
         busy_input_enabled: site.busy_input_enabled,
         ready_input_enabled: site.ready_input_enabled,
         package_duration_seconds: Math.min(7200, Math.max(0, Math.round(site.package_duration_seconds))),
+        latitude: site.latitude, longitude: site.longitude,
+        phone_start_enabled: site.phone_start_enabled,
+        phone_start_radius_m: Math.min(1000, Math.max(30, Math.round(site.phone_start_radius_m || 150))),
+        online_sales_enabled: site.online_sales_enabled,
       }).eq('id', site.id);
       if (siteErr) throw siteErr;
 
@@ -244,6 +250,68 @@ const SiteWashes = () => {
                     value={site.package_duration_seconds / 60}
                     onChange={e => updateSite({ package_duration_seconds: Math.round(Number(e.target.value) * 60) })} />
                 </label>
+              </div>
+              <div className="rounded-xl border border-border p-3 space-y-3">
+                <p className="text-sm font-semibold">Customer phone features</p>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={!!site.online_sales_enabled} disabled={!canEdit}
+                    onChange={e => updateSite({ online_sales_enabled: e.target.checked })} />
+                  <span><b>Buy online</b>: customers buy a code on their phone and pay with PayFast (set up PayFast on the Payments page first).</span>
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" className="mt-1" checked={!!site.phone_start_enabled} disabled={!canEdit}
+                    onChange={e => updateSite({ phone_start_enabled: e.target.checked })} />
+                  <span><b>Start from the phone</b>: customers start their wash from the car. Only works when their phone is at this site.</span>
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="space-y-1 block">
+                    <span className="text-xs text-muted-foreground">Latitude</span>
+                    <Input type="number" step="0.000001" disabled={!canEdit} value={site.latitude ?? ''}
+                      onChange={e => updateSite({ latitude: e.target.value === '' ? null : Number(e.target.value) })} />
+                  </label>
+                  <label className="space-y-1 block">
+                    <span className="text-xs text-muted-foreground">Longitude</span>
+                    <Input type="number" step="0.000001" disabled={!canEdit} value={site.longitude ?? ''}
+                      onChange={e => updateSite({ longitude: e.target.value === '' ? null : Number(e.target.value) })} />
+                  </label>
+                </div>
+                <div className="flex flex-wrap items-end gap-2">
+                  <Button type="button" size="sm" variant="outline" disabled={!canEdit} className="gap-1"
+                    onClick={() => {
+                      if (!navigator.geolocation) { toast.error('This device cannot share its location'); return; }
+                      toast.info('Getting your location… stand at the bay');
+                      navigator.geolocation.getCurrentPosition(
+                        p => { updateSite({ latitude: Number(p.coords.latitude.toFixed(6)), longitude: Number(p.coords.longitude.toFixed(6)) }); toast.success(`Location set (±${Math.round(p.coords.accuracy)} m). Press Save.`); },
+                        () => toast.error('Could not get the location. Allow location for this site.'),
+                        { enableHighAccuracy: true, timeout: 20000 },
+                      );
+                    }}>
+                    <MapPin className="w-3 h-3" /> Use my location (stand at the bay)
+                  </Button>
+                  <label className="space-y-1 block w-32">
+                    <span className="text-xs text-muted-foreground">Allowed distance (m)</span>
+                    <Input type="number" min={30} max={1000} disabled={!canEdit} value={site.phone_start_radius_m ?? 150}
+                      onChange={e => updateSite({ phone_start_radius_m: Number(e.target.value) })} />
+                  </label>
+                </div>
+                {site.bay_id && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                    {[{ label: 'Buy a wash link', path: `/buy/${site.bay_id}` }, { label: 'Start from phone link', path: `/go/${site.bay_id}` }].map(l => {
+                      const url = `${window.location.origin}${l.path}`;
+                      return (
+                        <div key={l.path} className="rounded-lg border border-border p-3 flex items-center gap-3">
+                          <div className="bg-white p-1.5 rounded-md shrink-0"><QRCodeSVG value={url} size={64} /></div>
+                          <div className="min-w-0 space-y-1">
+                            <p className="text-xs font-semibold">{l.label}</p>
+                            <p className="text-[11px] font-mono text-muted-foreground break-all">{url}</p>
+                            <button type="button" className="text-xs font-semibold text-primary" onClick={() => { navigator.clipboard?.writeText(url); toast.success('Link copied'); }}>Copy link</button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+                <p className="text-xs text-muted-foreground">Print the QR codes for a sign at the entrance, or share the Buy link on WhatsApp and social media.</p>
               </div>
               {outOfRange.length > 0 && (
                 <p className="text-xs font-semibold text-destructive">

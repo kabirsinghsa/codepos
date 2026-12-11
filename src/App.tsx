@@ -8,6 +8,9 @@ import ProtectedRoute from "@/components/ProtectedRoute";
 import AdminRoute from "@/components/AdminRoute";
 import Index from "./pages/Index";
 import Codes from "./pages/Codes";
+import GoStart from "./pages/GoStart";
+import BuyWash from "./pages/BuyWash";
+import BuyDone from "./pages/BuyDone";
 import Kiosk from "./pages/Kiosk";
 
 import Reports from "./pages/Reports";
@@ -41,6 +44,9 @@ const App = () => (
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/kiosk" element={<Kiosk />} />
+            <Route path="/go/:bay" element={<GoStart />} />
+            <Route path="/buy/done" element={<BuyDone />} />
+            <Route path="/buy/:bay" element={<BuyWash />} />
             <Route path="/buy-package" element={<BuyPackage />} />
             <Route path="/my-codes" element={<MyCodes />} />
             <Route path="/" element={<ProtectedRoute><Index /></ProtectedRoute>} />

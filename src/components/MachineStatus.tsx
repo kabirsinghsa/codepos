@@ -43,8 +43,8 @@ export function machineState(row: BayRow | undefined, readyOn: boolean, busyOn: 
   return { kind: 'online', label: 'Online', detail: seen };
 }
 
-/** Polls wash_bay_status for the given bays every 10 s. */
-export function useBayStatus(bayIds: (number | null | undefined)[]) {
+/** Polls wash_bay_status for the given bays (every 10 s unless told otherwise). */
+export function useBayStatus(bayIds: (number | null | undefined)[], intervalMs = 10_000) {
   const ids = Array.from(new Set(bayIds.filter((b): b is number => typeof b === 'number' && b > 0))).sort();
   const key = ids.join(',');
   const [rows, setRows] = useState<Record<number, BayRow>>({});
@@ -62,11 +62,11 @@ export function useBayStatus(bayIds: (number | null | undefined)[]) {
       setRows(map);
     };
     load();
-    const poll = setInterval(load, 10_000);
+    const poll = setInterval(load, intervalMs);
     const clock = setInterval(() => setTick(t => t + 1), 5_000);   // keeps "x s ago" and offline fresh
     return () => { alive = false; clearInterval(poll); clearInterval(clock); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, intervalMs]);
 
   return rows;
 }

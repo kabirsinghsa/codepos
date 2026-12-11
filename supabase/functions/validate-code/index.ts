@@ -39,7 +39,7 @@ async function bayAvailability(supabase: any, bayId: number, site: any) {
 const notReadyResponse = (offline: boolean) => new Response(
   JSON.stringify({ valid: false, not_ready: true,
     error: offline ? 'Machine controller offline. Please call the attendant. Your code has not been used.'
-                   : 'Machine not ready. Please wait. Your code has not been used.' }),
+                   : 'Drive into the bay and stop in position first. Your code has not been used.' }),
   { status: 423, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 const busyResponse = (wait: number | null) => new Response(
   JSON.stringify({ valid: false, busy: true, wait_seconds: wait,
@@ -52,7 +52,7 @@ const lockFields = (durationSec: number) => ({
 
 async function getSiteAccess(supabase: any, bayId: number) {
   const { data: site } = await supabase
-    .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay, busy_input_enabled, package_duration_seconds, ready_input_enabled').eq('bay_id', bayId).maybeSingle()
+    .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay, busy_input_enabled, package_duration_seconds, ready_input_enabled, latitude, longitude, phone_start_enabled, phone_start_radius_m').eq('bay_id', bayId).maybeSingle()
   if (!site) return null
   const { data: links } = await supabase
     .from('site_links').select('site_id, linked_site_id')
@@ -60,6 +60,24 @@ async function getSiteAccess(supabase: any, bayId: number) {
   const linked = new Set<string>()
   links?.forEach((l: any) => linked.add(l.site_id === site.id ? l.linked_site_id : l.site_id))
   return { site, linked }
+}
+
+// ---- Phone start: the customer must be at the site (GPS) ----
+function distanceMetres(lat1: number, lon1: number, lat2: number, lon2: number) {
+  const R = 6371000, rad = (d: number) => d * Math.PI / 180
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2
+  return 2 * R * Math.asin(Math.sqrt(a))
+}
+function phoneCheck(site: any, body: any): string | null {
+  if (!site.phone_start_enabled) return 'Starting from your phone is not switched on at this car wash.'
+  if (site.latitude == null || site.longitude == null) return 'This car wash has not set its location yet. Please use the scanner or keypad.'
+  const lat = Number(body.lat), lng = Number(body.lng)
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return 'Please allow location so we can check you are at the car wash.'
+  const accuracy = Math.min(Number(body.accuracy) || 0, 200)   // allow for GPS error, capped
+  const limit = (Number(site.phone_start_radius_m) || 150) + accuracy
+  const d = distanceMetres(lat, lng, Number(site.latitude), Number(site.longitude))
+  if (d > limit) return `You need to be at the car wash to start (you are about ${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'} away).`
+  return null
 }
 
 async function getMasterSiteUrl(supabase: any): Promise<string | null> {
@@ -135,6 +153,14 @@ Deno.serve(async (req) => {
         JSON.stringify({ valid: false, error: 'This site is currently inactive' }),
         { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       )
+    }
+
+    if (body.source === 'phone') {
+      const problem = phoneCheck(access.site, body)
+      if (problem) {
+        return new Response(JSON.stringify({ valid: false, location_error: true, error: problem }),
+          { status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
+      }
     }
 
     // Codes are 6 digits, so different sites may issue the same number: fetch candidates and pick the right one
