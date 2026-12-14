@@ -11,7 +11,7 @@ import Footer from '@/components/Footer';
 const ESPRESSIF_VID = 0x303a;   // ESP32-S3's own (native) USB port
 
 /** The boxes the app can flash. Firmware lives in /public/firmware/<folder>. */
-type DeviceType = 'aio' | 'kiosk' | 'relay32' | 'relayw';
+type DeviceType = 'aio' | 'kiosk' | 'relay32' | 'relayw' | 'single';
 interface DeviceDef {
   label: string; short: string; folder: string; source: string; chip: RegExp; chipName: string;
   pong: string; nativeUsb: boolean; maxRelays: number; relays: boolean; scanner: boolean; reports: boolean;
@@ -31,6 +31,13 @@ const DEVICES: Record<DeviceType, DeviceDef> = {
     relays: true, scanner: false, reports: true,
     usbHelp: 'Plug a USB data cable into the ESP32-DEV micro-USB / USB-C port.',
     description: 'Two-box setup, box at the machine: up to 8 relays to the PLC inputs (GPIO 26, 27, 32, 33, 25, 14, 13, 23). Reads READY on GPIO 18 and BUSY on GPIO 4.',
+  },
+  single: {
+    label: 'Single box (ESP32: keypad + LCD + 8 relays)', short: 'Single box', folder: 'ges-single-esp32', source: 'ges_single.ino',
+    chip: /^ESP32(?!-(S2|S3|C2|C3|C5|C6|H2|P4))/i, chipName: 'ESP32 (ESP32-DEV)', pong: 'PONG GES-SINGLE', nativeUsb: false, maxRelays: 8,
+    relays: true, scanner: true, reports: true,
+    usbHelp: 'Plug a USB data cable into the ESP32-DEV micro-USB / USB-C port.',
+    description: 'One ESP32-DEV does everything: 20x4 LCD (GPIO 21/22), 4x4 keypad (rows GPIO 13, 14, 27, 26; columns GPIO 34, 35, 36, 39 with a 10k pull-up each), up to 8 relays (GPIO 4, 5, 16, 17, 18, 19, 23, 32), BUSY on GPIO 25 and READY on GPIO 33. No QR scanner.',
   },
   relayw: {
     label: 'Relay box (Waveshare W26756)', short: 'Relay box W26756', folder: 'ges-relay-w26756', source: 'ges_relay.ino',
@@ -179,7 +186,7 @@ const DeviceSetup = () => {
       cfg.pulse = site?.pulse_ms || 1000;
     }
     if (dev.reports) cfg.key = deviceKey;
-    if (type !== 'aio' && dev.reports) {
+    if (type !== 'aio' && type !== 'single' && dev.reports) {
       if (busyPin.trim()) cfg.busy_pin = Number(busyPin);
       if (readyPin.trim()) cfg.ready_pin = Number(readyPin);
     }
@@ -413,7 +420,7 @@ const DeviceSetup = () => {
           <>
             <section className="premium-card p-5 space-y-2">
               <h2 className="section-label">Which box are you flashing?</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
                 {(Object.keys(DEVICES) as DeviceType[]).map(k => (
                   <button key={k} type="button" disabled={busy} onClick={() => { setType(k); setPort(null); setProgress(null); }}
                     className={`p-3 rounded-xl border-2 text-left text-xs font-bold ${type === k ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary'}`}>
@@ -430,8 +437,8 @@ const DeviceSetup = () => {
                 <div><span className="block text-xs text-muted-foreground">Busy signal</span><b>{site.busy_input_enabled ? 'On' : 'Off'}</b></div>
               </div>
               <p className="text-xs text-muted-foreground">
-                Two-box setup: flash the <b>Scanner box</b> and one <b>Relay box</b> with the same site. Change relays, washes and the
-                ready/busy signals on Sites → Washes &amp; relays first, then press <b>Send settings</b> again on both boxes.
+                Two-box setup: flash the <b>Scanner box</b> and one <b>Relay box</b> with the same site. One-box setup: flash only the <b>Single box</b>. Change relays, washes and the
+                ready/busy signals on Sites → Washes &amp; relays first, then press <b>Send settings</b> again on every box.
               </p>
             </section>
 
@@ -464,7 +471,7 @@ const DeviceSetup = () => {
                   </p>
                 </div>
               )}
-              {type !== 'aio' && dev.reports && (
+              {type !== 'aio' && type !== 'single' && dev.reports && (
                 <div className="grid grid-cols-2 gap-2">
                   <Input placeholder={`READY input GPIO (default ${type === 'relayw' ? 5 : 18})`} inputMode="numeric" value={readyPin} onChange={e => setReadyPin(e.target.value.replace(/\D/g, ''))} />
                   <Input placeholder="BUSY input GPIO (default 4)" inputMode="numeric" value={busyPin} onChange={e => setBusyPin(e.target.value.replace(/\D/g, ''))} />
