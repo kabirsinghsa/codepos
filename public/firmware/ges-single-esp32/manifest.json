@@ -1,6 +1,6 @@
 {
   "name": "GES single box (ESP32 keypad + LCD + 8 relays)",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "chip": "ESP32",
   "files": [
     {
@@ -24,8 +24,8 @@
     {
       "file": "app.bin",
       "address": 65536,
-      "size": 1077104,
-      "sha256": "53f9514ca58a71f77ee7276b359a0bd9d1d0daf2638576ffb5f31db713c0e04e"
+      "size": 1078624,
+      "sha256": "47ab0e558f840e34889b6e917f92b14a352f4cb784cfb13b19c5209e11f1d85f"
     }
   ]
 }

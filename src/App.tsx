@@ -29,6 +29,7 @@ import { lazy, Suspense } from "react";
 // Loaded only when opened (contains the USB flashing library)
 const DeviceSetup = lazy(() => import("./pages/DeviceSetup"));
 import SiteWashes from "./pages/SiteWashes";
+import Wiring from "./pages/Wiring";
 import BuyPackage from "./pages/BuyPackage";
 import PackageOrders from "./pages/PackageOrders";
 
@@ -61,6 +62,7 @@ const App = () => (
             <Route path="/pos" element={<ProtectedRoute><Pos /></ProtectedRoute>} />
             <Route path="/pos-products" element={<AdminRoute><PosProducts /></AdminRoute>} />
             <Route path="/sites" element={<ProtectedRoute><Sites /></ProtectedRoute>} />
+            <Route path="/wiring" element={<ProtectedRoute><Wiring /></ProtectedRoute>} />
             <Route path="/site-washes" element={<ProtectedRoute><SiteWashes /></ProtectedRoute>} />
             <Route path="/package-orders" element={<AdminRoute><PackageOrders /></AdminRoute>} />
             <Route path="/install" element={<Install />} />

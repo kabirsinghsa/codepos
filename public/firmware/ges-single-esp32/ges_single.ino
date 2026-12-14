@@ -6,15 +6,13 @@
 
   Board: ESP32-DEV, 38 pin (CH340 or CP2102 USB)
     LCD 20x4 I2C (0x27):   SDA -> GPIO 21, SCL -> GPIO 22, VCC 5 V, GND
-    Keypad 4x4:            R1-R4 -> GPIO 13, 14, 27, 26
-                           C1-C4 -> GPIO 34, 35, 36 (SP/VP), 39 (SN/VN)
-                           C1-C4 EACH need a 10k resistor to 3V3 (these pins have no pull-up)
-                           # = OK, * = clear, D = backspace. 3x4 keypad: leave GPIO 39 unused.
-    Relays 1-8:            GPIO 4, 5, 16, 17, 18, 19, 23, 32  (active LOW)
-                           Relay boards: JD-VCC jumper removed, VCC = 3V3, JD-VCC = 5 V, GND
-    BUSY opto output  -> GPIO 25 (LOW = machine washing)
-    READY opto output -> GPIO 33 (LOW = car in position / machine ready)
-    Not used (boot pins): GPIO 0, 2, 12, 15.
+    Keypad 4x4 rows:       R1-R4 -> GPIO 13, 14, 27, 26
+    Relays, keypad columns, BUSY and READY: the layout depends on how many relays the site uses.
+    The app works it out (Sites -> Washes & relays -> Wiring) and sends it with the settings:
+      up to 4 relays: no extra resistors; 5-6 relays: BUSY/READY need a pull-up;
+      7-8 relays: also keypad columns on GPIO 34/35 need a 10k pull-up to 3V3.
+    Relays are active LOW (relay board JD-VCC jumper removed, VCC = 3V3, JD-VCC = 5 V).
+    # = OK, * = clear, D = backspace. Not used (boot pins): GPIO 0, 2, 12, 15.
 
   - LCD steps: DRIVE IN -> IN POSITION (type code) -> WASHING -> WASH COMPLETE.
   - Codes typed on the keypad are checked with GES Code Controller; a valid code switches
@@ -34,18 +32,23 @@
 #include <LiquidCrystal_I2C.h>
 #include <esp_task_wdt.h>
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"
 #define LCD_SDA 21
 #define LCD_SCL 22
 #define LCD_ADDR 0x27
 #define RESULT_SHOW_MS 6000
 
-const int  RELAY_PINS[8] = { 4, 5, 16, 17, 18, 19, 23, 32 };
+// Pin layout: the app works it out from the number of relays (Sites -> Wiring) and sends it
+// with the settings. These are the defaults (8 relays) until the app sends a layout.
 const int  MAX_RELAYS = 8;
 const bool RELAY_ACTIVE_LOW = true;
-const int  BUSY_PIN = 25, READY_PIN = 33;     // opto pulls LOW when the machine signal is on
-const int  KP_ROWS[4] = { 13, 14, 27, 26 };
-const int  KP_COLS[4] = { 34, 35, 36, 39 };   // input-only pins: external 10k pull-ups to 3V3
+int RELAY_PINS[8] = { 4, 5, 16, 17, 18, 19, 23, 32 };
+int BUSY_PIN = 36, READY_PIN = 39;            // opto pulls LOW when the machine signal is on
+int KP_ROWS[4] = { 13, 14, 27, 26 };
+int KP_COLS[4] = { 25, 33, 34, 35 };          // 34-39 are input-only: they need a pull-up to 3V3
+const int OUT_OK[] = { 4, 5, 13, 14, 16, 17, 18, 19, 23, 25, 26, 27, 32, 33 };
+bool outOk(int p) { for (int x : OUT_OK) if (x == p) return true; return false; }
+bool inOk(int p) { return outOk(p) || p == 34 || p == 35 || p == 36 || p == 39; }
 const char KP_MAP[4][4] = { { '1', '2', '3', 'A' }, { '4', '5', '6', 'B' }, { '7', '8', '9', 'C' }, { '*', '0', '#', 'D' } };
 
 const char* DEFAULT_URL  = "https://kksegdssydjfngyztwod.supabase.co";
@@ -66,10 +69,11 @@ unsigned long busyChangedAt = 0, readyChangedAt = 0, lastReport = 0;
 bool sentBusy = false, sentReady = false, everSent = false;
 
 void reportNow();
+void loadPins();
 
 // ---------------- relays ----------------
 void relayWrite(int idx, bool on) {
-  if (idx < 0 || idx >= MAX_RELAYS) return;
+  if (idx < 0 || idx >= MAX_RELAYS || RELAY_PINS[idx] < 0) return;
   digitalWrite(RELAY_PINS[idx], (on ^ RELAY_ACTIVE_LOW) ? HIGH : LOW);
 }
 void allRelaysOff() { for (int i = 0; i < MAX_RELAYS; i++) relayWrite(i, false); }
@@ -321,7 +325,7 @@ unsigned long keyScanAt = 0;
 
 void keypadBegin() {
   for (int r = 0; r < 4; r++) { pinMode(KP_ROWS[r], OUTPUT); digitalWrite(KP_ROWS[r], HIGH); }
-  for (int c = 0; c < 4; c++) pinMode(KP_COLS[c], INPUT);   // pull-ups are the external 10k resistors
+  for (int c = 0; c < 4; c++) pinMode(KP_COLS[c], KP_COLS[c] >= 34 ? INPUT : INPUT_PULLUP);   // 34-39: external pull-up
 }
 
 char keypadRead() {
@@ -380,7 +384,37 @@ void loadConfig() {
   POLL_MS = constrain(prefs.getInt("poll", 3000), 1000, 10000);
   USE_BUSY = prefs.getBool("busy", false);
   USE_READY = prefs.getBool("ready", false);
+  loadPins();
   configured = BAY_ID > 0 && WIFI_SSID.length() > 0;
+}
+
+// pins saved as "4,5,16,17|13,14,27,26|25,33,32,23|19|18" = relays | keypad rows | keypad cols | busy | ready
+void loadPins() {
+  String s = prefs.getString("pins", "");
+  if (!s.length()) return;
+  int part = 0, idx = 0, rel[8], nRel = 0, rows[4], cols[4], nRow = 0, nCol = 0, busy = -1, ready = -1;
+  String num;
+  for (size_t i = 0; i <= s.length(); i++) {
+    char ch = i < s.length() ? s[i] : '|';
+    if (isDigit(ch)) { num += ch; continue; }
+    if (num.length()) {
+      int v = num.toInt(); num = "";
+      if (part == 0 && nRel < 8) rel[nRel++] = v;
+      else if (part == 1 && nRow < 4) rows[nRow++] = v;
+      else if (part == 2 && nCol < 4) cols[nCol++] = v;
+      else if (part == 3) busy = v;
+      else if (part == 4) ready = v;
+    }
+    if (ch == '|') part++;
+    (void)idx;
+  }
+  bool ok = nRel >= 1 && nRow == 4 && nCol == 4 && inOk(busy) && inOk(ready);
+  for (int i = 0; i < nRel; i++) ok = ok && outOk(rel[i]);
+  for (int i = 0; i < 4 && ok; i++) ok = outOk(rows[i]) && inOk(cols[i]);
+  if (!ok) { Serial.println("[PINS] Saved layout not valid - using defaults"); return; }
+  for (int i = 0; i < 8; i++) RELAY_PINS[i] = i < nRel ? rel[i] : -1;
+  for (int i = 0; i < 4; i++) { KP_ROWS[i] = rows[i]; KP_COLS[i] = cols[i]; }
+  BUSY_PIN = busy; READY_PIN = ready;
 }
 
 void printInfo() {
@@ -390,6 +424,9 @@ void printInfo() {
   d["busy"] = USE_BUSY; d["ready"] = USE_READY; d["machine_busy"] = busyState; d["machine_ready"] = readyState;
   d["ssid"] = WIFI_SSID; d["wifi"] = WiFi.status() == WL_CONNECTED; d["rssi"] = WiFi.RSSI(); d["ip"] = WiFi.localIP().toString();
   d["has_key"] = DEVICE_KEY.length() > 0;
+  JsonArray rp = d["relay_pins"].to<JsonArray>(); for (int i = 0; i < MAX_RELAYS; i++) if (RELAY_PINS[i] >= 0) rp.add(RELAY_PINS[i]);
+  JsonArray kc = d["keypad_cols"].to<JsonArray>(); for (int i = 0; i < 4; i++) kc.add(KP_COLS[i]);
+  d["busy_pin"] = BUSY_PIN; d["ready_pin"] = READY_PIN;
   Serial.print("INFO "); serializeJson(d, Serial); Serial.println();
 }
 
@@ -411,6 +448,7 @@ void applyConfig(const String& json) {
   prefs.putInt("poll", constrain((int)(d["poll"] | 3000), 1000, 10000));
   prefs.putBool("busy", d["busy"] | false);
   prefs.putBool("ready", d["ready"] | false);
+  if (d["pins"].is<const char*>()) prefs.putString("pins", d["pins"].as<String>());
   prefs.putString("lastFired", "");
   Serial.println("CFG OK"); Serial.flush(); delay(500);
   ESP.restart();
@@ -428,14 +466,15 @@ void handleSerialLine(String line) {
 }
 
 void setup() {
-  for (int i = 0; i < MAX_RELAYS; i++) { pinMode(RELAY_PINS[i], OUTPUT); relayWrite(i, false); }   // all relays OFF first
+  prefs.begin("ges", false);
+  loadPins();
+  for (int i = 0; i < MAX_RELAYS; i++) if (RELAY_PINS[i] >= 0) { digitalWrite(RELAY_PINS[i], RELAY_ACTIVE_LOW ? HIGH : LOW); pinMode(RELAY_PINS[i], OUTPUT); relayWrite(i, false); }   // all relays OFF first
   Serial.setRxBufferSize(2048);
   Serial.begin(115200);
-  prefs.begin("ges", false);
   loadConfig();
   lastFiredId = prefs.getString("lastFired", "");
-  pinMode(BUSY_PIN, INPUT_PULLUP);
-  pinMode(READY_PIN, INPUT_PULLUP);
+  pinMode(BUSY_PIN, BUSY_PIN >= 34 ? INPUT : INPUT_PULLUP);     // 34-39: pull-up from the opto board or a 10k
+  pinMode(READY_PIN, READY_PIN >= 34 ? INPUT : INPUT_PULLUP);
   keypadBegin();
   Wire.begin(LCD_SDA, LCD_SCL);
   lcd.init(); lcd.backlight();

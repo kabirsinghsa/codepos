@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Cpu, Loader2, MapPin, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Cable, Cpu, Loader2, MapPin, Plus, Save, Trash2 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -202,7 +202,13 @@ const SiteWashes = () => {
         ) : (
           <>
             <section className="premium-card p-5 space-y-4">
-              <h2 className="section-label">ESP32 signals</h2>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="section-label">ESP32 signals</h2>
+                <Button variant="outline" size="sm" className="gap-1" onClick={() => {
+                  if (washes.some(w => w._dirty) || options.some(o => o._dirty)) toast.info('Save first so the wiring uses your changes');
+                  navigate(`/wiring?site=${site.id}`);
+                }}><Cable className="w-4 h-4" /> Wiring</Button>
+              </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="space-y-1">
                   <span className="text-xs text-muted-foreground">Relays used at this site</span>

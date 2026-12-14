@@ -6,6 +6,7 @@ import { ESPLoader, Transport } from 'esptool-js';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { singleBoxPlan, singleBoxPinString } from '@/lib/wiring';
 import Footer from '@/components/Footer';
 
 const ESPRESSIF_VID = 0x303a;   // ESP32-S3's own (native) USB port
@@ -37,7 +38,7 @@ const DEVICES: Record<DeviceType, DeviceDef> = {
     chip: /^ESP32(?!-(S2|S3|C2|C3|C5|C6|H2|P4))/i, chipName: 'ESP32 (ESP32-DEV)', pong: 'PONG GES-SINGLE', nativeUsb: false, maxRelays: 8,
     relays: true, scanner: true, reports: true,
     usbHelp: 'Plug a USB data cable into the ESP32-DEV micro-USB / USB-C port.',
-    description: 'One ESP32-DEV does everything: 20x4 LCD (GPIO 21/22), 4x4 keypad (rows GPIO 13, 14, 27, 26; columns GPIO 34, 35, 36, 39 with a 10k pull-up each), up to 8 relays (GPIO 4, 5, 16, 17, 18, 19, 23, 32), BUSY on GPIO 25 and READY on GPIO 33. No QR scanner.',
+    description: 'One ESP32-DEV does everything: 20x4 LCD + 4x4 keypad + up to 8 relays + READY/BUSY. No QR scanner. The pins depend on how many relays the site uses: open Wiring for this site\'s diagram.',
   },
   relayw: {
     label: 'Relay box (Waveshare W26756)', short: 'Relay box W26756', folder: 'ges-relay-w26756', source: 'ges_relay.ino',
@@ -186,6 +187,7 @@ const DeviceSetup = () => {
       cfg.pulse = site?.pulse_ms || 1000;
     }
     if (dev.reports) cfg.key = deviceKey;
+    if (type === 'single' && site) cfg.pins = singleBoxPinString(singleBoxPlan(site.relay_count, !!site.busy_input_enabled, !!site.ready_input_enabled));
     if (type !== 'aio' && type !== 'single' && dev.reports) {
       if (busyPin.trim()) cfg.busy_pin = Number(busyPin);
       if (readyPin.trim()) cfg.ready_pin = Number(readyPin);
@@ -429,6 +431,11 @@ const DeviceSetup = () => {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">{dev.description}</p>
+              {(type === 'single' || type === 'kiosk' || type === 'relay32') && (
+                <Button variant="outline" size="sm" onClick={() => navigate(`/wiring?site=${site.id}&box=${type === 'single' ? 'single' : 'two'}`)}>
+                  Wiring for this site
+                </Button>
+              )}
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-sm">
                 <div><span className="block text-xs text-muted-foreground">Bay</span><b>{site.bay_id ?? '-'}</b></div>
                 <div><span className="block text-xs text-muted-foreground">Relays</span><b>{dev.relays ? Math.min(site.relay_count, dev.maxRelays) : 'none'}</b></div>
