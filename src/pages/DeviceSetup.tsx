@@ -6,13 +6,13 @@ import { ESPLoader, Transport } from 'esptool-js';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { singleBoxPlan, singleBoxPinString } from '@/lib/wiring';
+import { singleBoxPlan, singleBoxPinString, hpConfig } from '@/lib/wiring';
 import Footer from '@/components/Footer';
 
 const ESPRESSIF_VID = 0x303a;   // ESP32-S3's own (native) USB port
 
 /** The boxes the app can flash. Firmware lives in /public/firmware/<folder>. */
-type DeviceType = 'aio' | 'kiosk' | 'relay32' | 'relayw' | 'single';
+type DeviceType = 'aio' | 'kiosk' | 'relay32' | 'relayw' | 'single' | 'hpwasher';
 interface DeviceDef {
   label: string; short: string; folder: string; source: string; chip: RegExp; chipName: string;
   pong: string; nativeUsb: boolean; maxRelays: number; relays: boolean; scanner: boolean; reports: boolean;
@@ -40,6 +40,13 @@ const DEVICES: Record<DeviceType, DeviceDef> = {
     usbHelp: 'Plug a USB data cable into the ESP32-DEV micro-USB / USB-C port.',
     description: 'One ESP32-DEV does everything: 20x4 LCD + 4x4 keypad + up to 8 relays + READY/BUSY. No QR scanner. The pins depend on how many relays the site uses: open Wiring for this site\'s diagram.',
   },
+  hpwasher: {
+    label: 'HP washer box (ESP32)', short: 'HP washer', folder: 'ges-hpwasher-esp32', source: 'ges_hpwasher.ino',
+    chip: /^ESP32(?!-(S2|S3|C2|C3|C5|C6|H2|P4))/i, chipName: 'ESP32 (ESP32-DEV)', pong: 'PONG GES-HPWASHER', nativeUsb: false, maxRelays: 1,
+    relays: false, scanner: true, reports: true,
+    usbHelp: 'Plug a USB data cable into the ESP32-DEV micro-USB / USB-C port.',
+    description: 'High-pressure washer bay: LCD + keypad and/or QR scanner, pump contactor relay, gun pressure switch, tank float and safety switch. The wash time counts down from when the code is used.',
+  },
   relayw: {
     label: 'Relay box (Waveshare W26756)', short: 'Relay box W26756', folder: 'ges-relay-w26756', source: 'ges_relay.ino',
     chip: /ESP32-S3/i, chipName: 'ESP32-S3 (W26756)', pong: 'PONG GES-RELAY', nativeUsb: true, maxRelays: 6,
@@ -59,6 +66,7 @@ const DEVICES: Record<DeviceType, DeviceDef> = {
 interface SiteRow {
   id: string; name: string; bay_id: number | null; relay_count: number;
   pulse_ms: number; busy_input_enabled: boolean; ready_input_enabled: boolean;
+  site_type?: string; hp_config?: unknown;
 }
 interface Manifest { version: string; chip: string; files: { file: string; address: number; size: number; sha256: string }[] }
 
@@ -165,11 +173,13 @@ const DeviceSetup = () => {
   useEffect(() => {
     if (!siteId) { setLoading(false); return; }
     Promise.all([
-      db.from('sites').select('id, name, bay_id, relay_count, pulse_ms, busy_input_enabled, ready_input_enabled').eq('id', siteId).maybeSingle(),
+      db.from('sites').select('id, name, bay_id, relay_count, pulse_ms, busy_input_enabled, ready_input_enabled, site_type, hp_config').eq('id', siteId).maybeSingle(),
       db.from('site_devices').select('device_key').eq('site_id', siteId).maybeSingle(),
     ]).then(([s, d]: any[]) => {
       setSite(s.data || null);
       if (s.data) setTitle(lcdTitle(s.data.name));
+      if (s.data?.site_type === 'hp_washer') setType('hpwasher');
+      else if (s.data) setType(t => (t === 'hpwasher' ? 'kiosk' : t));
       setDeviceKey(d.data?.device_key || '');
       setLoading(false);
     });
@@ -181,14 +191,15 @@ const DeviceSetup = () => {
       busy: !!site?.busy_input_enabled, ready: !!site?.ready_input_enabled,
     };
     if (dev.scanner) cfg.title = lcdTitle(title || site?.name || '');
-    if (type === 'kiosk') cfg.input = inputMode;
+    if (type === 'kiosk' || type === 'hpwasher') cfg.input = inputMode;
+    if (type === 'hpwasher') Object.assign(cfg, hpConfig(site?.hp_config));
     if (dev.relays) {
       cfg.relays = Math.min(dev.maxRelays, Math.max(1, site?.relay_count || 4));
       cfg.pulse = site?.pulse_ms || 1000;
     }
     if (dev.reports) cfg.key = deviceKey;
     if (type === 'single' && site) cfg.pins = singleBoxPinString(singleBoxPlan(site.relay_count, !!site.busy_input_enabled, !!site.ready_input_enabled));
-    if (type !== 'aio' && type !== 'single' && dev.reports) {
+    if (type !== 'aio' && type !== 'single' && type !== 'hpwasher' && dev.reports) {
       if (busyPin.trim()) cfg.busy_pin = Number(busyPin);
       if (readyPin.trim()) cfg.ready_pin = Number(readyPin);
     }
@@ -423,7 +434,7 @@ const DeviceSetup = () => {
             <section className="premium-card p-5 space-y-2">
               <h2 className="section-label">Which box are you flashing?</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
-                {(Object.keys(DEVICES) as DeviceType[]).map(k => (
+                {(Object.keys(DEVICES) as DeviceType[]).filter(k => (site?.site_type === 'hp_washer') === (k === 'hpwasher')).map(k => (
                   <button key={k} type="button" disabled={busy} onClick={() => { setType(k); setPort(null); setProgress(null); }}
                     className={`p-3 rounded-xl border-2 text-left text-xs font-bold ${type === k ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary'}`}>
                     {DEVICES[k].label}
@@ -431,7 +442,7 @@ const DeviceSetup = () => {
                 ))}
               </div>
               <p className="text-xs text-muted-foreground">{dev.description}</p>
-              {(type === 'single' || type === 'kiosk' || type === 'relay32') && (
+              {(type === 'single' || type === 'kiosk' || type === 'relay32' || type === 'hpwasher') && (
                 <Button variant="outline" size="sm" onClick={() => navigate(`/wiring?site=${site.id}&box=${type === 'single' ? 'single' : 'two'}`)}>
                   Wiring for this site
                 </Button>
@@ -462,7 +473,7 @@ const DeviceSetup = () => {
                   <option value={5}>Check every 5 s (least data)</option>
                 </select>
               </div>
-              {type === 'kiosk' && (
+              {(type === 'kiosk' || type === 'hpwasher') && (
                 <div className="space-y-1.5">
                   <p className="text-xs font-semibold">How customers enter their code</p>
                   <div className="grid grid-cols-3 gap-2">
@@ -478,7 +489,7 @@ const DeviceSetup = () => {
                   </p>
                 </div>
               )}
-              {type !== 'aio' && type !== 'single' && dev.reports && (
+              {type !== 'aio' && type !== 'single' && type !== 'hpwasher' && dev.reports && (
                 <div className="grid grid-cols-2 gap-2">
                   <Input placeholder={`READY input GPIO (default ${type === 'relayw' ? 5 : 18})`} inputMode="numeric" value={readyPin} onChange={e => setReadyPin(e.target.value.replace(/\D/g, ''))} />
                   <Input placeholder="BUSY input GPIO (default 4)" inputMode="numeric" value={busyPin} onChange={e => setBusyPin(e.target.value.replace(/\D/g, ''))} />

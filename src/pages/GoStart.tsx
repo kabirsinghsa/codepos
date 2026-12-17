@@ -8,7 +8,7 @@ import { callFunction, savedOrders } from '@/lib/callFunction';
 
 interface SiteInfo {
   name: string; logo_url: string | null; ready_input_enabled: boolean; busy_input_enabled: boolean;
-  phone_start_enabled: boolean; online_sales_enabled: boolean;
+  phone_start_enabled: boolean; online_sales_enabled: boolean; site_type?: string;
 }
 
 function getPosition(): Promise<GeolocationPosition> {
@@ -35,7 +35,7 @@ export default function GoStart() {
   useEffect(() => {
     if (!bay) { setMissing(true); return; }
     (supabase as any).from('sites')
-      .select('name, logo_url, ready_input_enabled, busy_input_enabled, phone_start_enabled, online_sales_enabled, active')
+      .select('name, logo_url, ready_input_enabled, busy_input_enabled, phone_start_enabled, online_sales_enabled, active, site_type')
       .eq('bay_id', bay).maybeSingle()
       .then(({ data }: any) => { if (!data || data.active === false) setMissing(true); else setSite(data); });
   }, [bay]);
@@ -46,6 +46,10 @@ export default function GoStart() {
   // What the customer should do right now
   const step = !st || st.kind === 'off' ? null
     : st.kind === 'offline' || st.kind === 'never' ? { tone: 'bad', icon: XCircle, title: 'Machine unavailable', text: 'Please call the attendant.' }
+    : site?.site_type === 'hp_washer' ? (
+        st.kind === 'online-busy' ? { tone: 'busy', icon: Waves, title: 'Washer in use', text: 'Please wait until the current wash is finished.' }
+        : st.kind === 'online-notready' ? { tone: 'wait', icon: Waves, title: 'No water', text: 'The tank is filling. Please try again shortly.' }
+        : { tone: 'go', icon: CheckCircle2, title: 'Ready', text: 'Start your wash, then press the gun to spray.' })
     : st.kind === 'online-busy' ? { tone: 'busy', icon: Waves, title: 'Washing', text: 'Please wait until the wash is finished.' }
     : st.kind === 'online-notready' ? { tone: 'wait', icon: Car, title: 'Drive in', text: 'Drive into the bay and stop in position.' }
     : { tone: 'go', icon: CheckCircle2, title: 'In position', text: 'You can start your wash.' };

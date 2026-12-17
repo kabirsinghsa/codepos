@@ -36,14 +36,15 @@ async function bayAvailability(supabase: any, bayId: number, site: any) {
   if (until > now) return { ok: false, wait: Math.ceil((until - now) / 1000) }
   return { ok: true }
 }
-const notReadyResponse = (offline: boolean) => new Response(
+const notReadyResponse = (offline: boolean, hp = false) => new Response(
   JSON.stringify({ valid: false, not_ready: true,
     error: offline ? 'Machine controller offline. Please call the attendant. Your code has not been used.'
-                   : 'Drive into the bay and stop in position first. Your code has not been used.' }),
+         : hp ? 'No water in the tank at the moment. Please try again shortly. Your code has not been used.'
+              : 'Drive into the bay and stop in position first. Your code has not been used.' }),
   { status: 423, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
-const busyResponse = (wait: number | null) => new Response(
+const busyResponse = (wait: number | null, hp = false) => new Response(
   JSON.stringify({ valid: false, busy: true, wait_seconds: wait,
-    error: wait ? `Machine busy. Please wait about ${wait >= 90 ? Math.ceil(wait / 60) + ' min' : wait + ' sec'}. Your code has not been used.` : 'Machine busy, please wait. Your code has not been used.' }),
+    error: hp && !wait ? 'Washer in use. Please wait for the current wash to finish. Your code has not been used.' : wait ? `Machine busy. Please wait about ${wait >= 90 ? Math.ceil(wait / 60) + ' min' : wait + ' sec'}. Your code has not been used.` : 'Machine busy, please wait. Your code has not been used.' }),
   { status: 423, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 const lockFields = (durationSec: number) => ({
   last_started_at: new Date().toISOString(),
@@ -52,7 +53,7 @@ const lockFields = (durationSec: number) => ({
 
 async function getSiteAccess(supabase: any, bayId: number) {
   const { data: site } = await supabase
-    .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay, busy_input_enabled, package_duration_seconds, ready_input_enabled, latitude, longitude, phone_start_enabled, phone_start_radius_m').eq('bay_id', bayId).maybeSingle()
+    .from('sites').select('id, name, active, relay_count, pulse_ms, package_relay, busy_input_enabled, package_duration_seconds, ready_input_enabled, latitude, longitude, phone_start_enabled, phone_start_radius_m, site_type').eq('bay_id', bayId).maybeSingle()
   if (!site) return null
   const { data: links } = await supabase
     .from('site_links').select('site_id, linked_site_id')
@@ -165,7 +166,8 @@ Deno.serve(async (req) => {
 
     // Codes are 6 digits, so different sites may issue the same number: fetch candidates and pick the right one
     const availability = await bayAvailability(supabase, targetBayId, access.site)
-    if (!availability.ok) return (availability as any).notReady ? notReadyResponse(!!(availability as any).offline) : busyResponse(availability.wait)
+    const isHp = access.site.site_type === 'hp_washer'
+    if (!availability.ok) return (availability as any).notReady ? notReadyResponse(!!(availability as any).offline, isHp) : busyResponse(availability.wait, isHp)
 
     const { data: candidates, error: fetchError } = await supabase
       .from('wash_codes')
@@ -291,7 +293,8 @@ Deno.serve(async (req) => {
         relay,
         relays,
         code: washCode.code,
-        wash_id: uniqueWashId
+        wash_id: uniqueWashId,
+        duration_seconds: durationSec,
       }),
       { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     )

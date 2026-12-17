@@ -30,6 +30,8 @@ import { lazy, Suspense } from "react";
 const DeviceSetup = lazy(() => import("./pages/DeviceSetup"));
 import SiteWashes from "./pages/SiteWashes";
 import Wiring from "./pages/Wiring";
+import HpWashers from "./pages/HpWashers";
+import HpWasherSetup from "./pages/HpWasherSetup";
 import BuyPackage from "./pages/BuyPackage";
 import PackageOrders from "./pages/PackageOrders";
 
@@ -62,6 +64,8 @@ const App = () => (
             <Route path="/pos" element={<ProtectedRoute><Pos /></ProtectedRoute>} />
             <Route path="/pos-products" element={<AdminRoute><PosProducts /></AdminRoute>} />
             <Route path="/sites" element={<ProtectedRoute><Sites /></ProtectedRoute>} />
+            <Route path="/hp-washers" element={<ProtectedRoute><HpWashers /></ProtectedRoute>} />
+            <Route path="/hp-washer" element={<ProtectedRoute><HpWasherSetup /></ProtectedRoute>} />
             <Route path="/wiring" element={<ProtectedRoute><Wiring /></ProtectedRoute>} />
             <Route path="/site-washes" element={<ProtectedRoute><SiteWashes /></ProtectedRoute>} />
             <Route path="/package-orders" element={<AdminRoute><PackageOrders /></AdminRoute>} />

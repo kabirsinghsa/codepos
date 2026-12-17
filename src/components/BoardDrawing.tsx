@@ -2,7 +2,7 @@ import { BoxPlan, Colour, HEADER_LEFT, HEADER_RIGHT, optoPullups, resistorCount 
 
 const HEX: Record<Colour, string> = {
   lcd: '#2563eb', row: '#7c3aed', col: '#db2777', relay: '#ea580c', busy: '#dc2626', ready: '#16a34a',
-  scan: '#0891b2', power: '#111827', avoid: '#9ca3af',
+  scan: '#0891b2', power: '#111827', avoid: '#9ca3af', gun: '#0284c7', float: '#0d9488', safety: '#b91c1c',
 };
 
 /** Drawing of the 38-pin ESP32-DEV with every used pin labelled. */

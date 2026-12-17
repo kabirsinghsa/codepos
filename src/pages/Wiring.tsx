@@ -4,11 +4,12 @@ import { ArrowLeft, Cable, Loader2, Printer, AlertTriangle } from 'lucide-react'
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import BoardDrawing from '@/components/BoardDrawing';
-import { SINGLE_MAX_RELAYS, optoPullups, pinName, relayBoard, relayBoxPlan, resistorCount, scannerBoxPlan, singleBoxPlan } from '@/lib/wiring';
+import { SINGLE_MAX_RELAYS, hpConfig, hpWasherPlan, optoPullups, pinName, relayBoard, relayBoxPlan, resistorCount, scannerBoxPlan, singleBoxPlan } from '@/lib/wiring';
 
 interface SiteRow {
   id: string; name: string; bay_id: number | null; relay_count: number; package_relay: number;
   busy_input_enabled: boolean; ready_input_enabled: boolean;
+  site_type?: string; hp_config?: unknown;
 }
 interface Named { name: string; relay_number: number; active: boolean }
 type Layout = 'single' | 'two';
@@ -31,7 +32,7 @@ const Wiring = () => {
   useEffect(() => {
     if (!siteId) { setLoading(false); return; }
     Promise.all([
-      db.from('sites').select('id, name, bay_id, relay_count, package_relay, busy_input_enabled, ready_input_enabled').eq('id', siteId).maybeSingle(),
+      db.from('sites').select('id, name, bay_id, relay_count, package_relay, busy_input_enabled, ready_input_enabled, site_type, hp_config').eq('id', siteId).maybeSingle(),
       db.from('site_washes').select('name, relay_number, active').eq('site_id', siteId).order('sort_order'),
       db.from('site_vehicle_options').select('name, relay_number, active').eq('site_id', siteId).order('sort_order'),
     ]).then(([s, w, o]: any[]) => {
@@ -41,12 +42,15 @@ const Wiring = () => {
 
   const plans = useMemo(() => {
     if (!site) return [];
+    if (site.site_type === 'hp_washer') return [hpWasherPlan(inputMode !== 'qr', inputMode !== 'keypad', hpConfig(site.hp_config).safety_enabled)];
     const busy = !!site.busy_input_enabled, ready = !!site.ready_input_enabled;
     if (layout === 'single') return [singleBoxPlan(site.relay_count, busy, ready)];
     return [scannerBoxPlan(inputMode !== 'qr', inputMode !== 'keypad'), relayBoxPlan(site.relay_count, busy, ready)];
   }, [site, layout, inputMode]);
 
+  const isHp = site?.site_type === 'hp_washer';
   const relayJobs = (n: number) => {
+    if (isHp) return 'Pump contactor coil (through the safety chain below)';
     const jobs = [
       ...washes.filter(w => w.active && w.relay_number === n).map(w => w.name),
       ...options.filter(o => o.active && o.relay_number === n).map(o => `${o.name} (vehicle option)`),
@@ -90,7 +94,7 @@ const Wiring = () => {
           <p className="text-sm text-muted-foreground">Site not found. Open this page from Sites → Washes &amp; relays.</p>
         ) : (
           <>
-            <section className="premium-card p-5 space-y-3 print:hidden">
+            {!isHp && <section className="premium-card p-5 space-y-3 print:hidden">
               <div className="grid grid-cols-2 gap-2">
                 {([['single', 'Single box (one ESP32)'], ['two', 'Two boxes (scanner + relay)']] as [Layout, string][]).map(([k, label]) => (
                   <button key={k} type="button" onClick={() => setParams({ site: siteId, box: k })}
@@ -105,7 +109,24 @@ const Wiring = () => {
                 Change them on Washes &amp; relays (and save), then open this page again
                 and press <b>Send settings</b> in Device setup.
               </p>
-            </section>
+            </section>}
+
+            {isHp && (
+              <section className="premium-card p-5 space-y-2 text-sm print:border print:border-black">
+                <h2 className="section-label">HP washer: how it is wired</h2>
+                <p>
+                  <b>Contactor coil circuit (in series):</b> supply → E-stop (NC) → motor overload (NC) → tank float (closed = water) →
+                  safety pressure switch (NC) → ESP32 relay COM/NO → contactor coil → return.
+                  The float and safety switch stop the pump on their own, even if the ESP32 fails.
+                </p>
+                <p>
+                  <b>Signals to the ESP32</b> (each switch closes to GND; use a spare contact or the PC817 opto board if the switch
+                  is in a 230 V / 24 V circuit): gun pressure switch → GPIO 18, float → GPIO 5{hpConfig(site.hp_config).safety_enabled ? ', safety switch → GPIO 19' : ''}.
+                  No resistors needed.
+                </p>
+                <p className="text-xs text-muted-foreground print:text-black">Switch types (open/closed) are set on HP Washers → Washes &amp; switches.</p>
+              </section>
+            )}
 
             {tooMany && (
               <div className="p-4 rounded-xl border-2 border-destructive/40 bg-destructive/10 text-sm flex gap-2">
@@ -118,9 +139,9 @@ const Wiring = () => {
             <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               {[
                 ['Relays', String(totalRelays)],
-                ['Relay boards', totalRelays <= 2 ? '1 × 2-ch' : totalRelays <= 4 ? '1 × 4-ch' : '2 × 4-ch'],
+                ['Relay boards', isHp ? '1 × 1-ch' : totalRelays <= 2 ? '1 × 2-ch' : totalRelays <= 4 ? '1 × 4-ch' : '2 × 4-ch'],
                 ['10k resistors', String(resistors)],
-                ['Opto channels', signals ? String(signals) : 'none'],
+                ['Opto channels', isHp ? (hpConfig(site.hp_config).safety_enabled ? 'up to 3' : 'up to 2') : signals ? String(signals) : 'none'],
               ].map(([k, v]) => (
                 <div key={k} className="premium-card p-3 print:border print:border-black">
                   <span className="block text-[11px] text-muted-foreground uppercase font-bold print:text-black">{k}</span>
@@ -131,7 +152,7 @@ const Wiring = () => {
 
             {plans.map(plan => (
               <section key={plan.title} className="premium-card p-5 space-y-4 break-inside-avoid print:border print:border-black">
-                <h2 className="section-label">{plan.title}{plan.lcd ? ' (at the pay point / driver)' : ' (at the machine)'}</h2>
+                <h2 className="section-label">{plan.title}{isHp ? '' : plan.lcd ? ' (at the pay point / driver)' : ' (at the machine)'}</h2>
                 <div className="rounded-xl bg-white p-2"><BoardDrawing plan={plan} /></div>
 
                 {plan.lcd && (

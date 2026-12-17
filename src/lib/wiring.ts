@@ -1,6 +1,6 @@
 /** Pin plans for the ESP32-DEV boxes. Used by the Wiring page and Device setup (sent to the single box). */
 
-export type Colour = 'lcd' | 'row' | 'col' | 'relay' | 'busy' | 'ready' | 'scan' | 'power' | 'avoid';
+export type Colour = 'lcd' | 'row' | 'col' | 'relay' | 'busy' | 'ready' | 'scan' | 'power' | 'avoid' | 'gun' | 'float' | 'safety';
 export interface PinUse { label: string; colour: Colour; pullup?: 'resistor' | 'opto' }
 export interface BoxPlan {
   title: string;
@@ -87,6 +87,36 @@ export function relayBoxPlan(relayCount: number, busy: boolean, ready: boolean):
   if (ready) pins[18] = { label: 'READY opto OUT', colour: 'ready' };
   return { title: 'Relay box', relays, rows: [], cols: [], busyPin: busy ? 4 : null, readyPin: ready ? 18 : null, lcd: false, scanner: false, pins };
 }
+
+/** High-pressure washer bay: one ESP32-DEV, fixed pins. */
+export function hpWasherPlan(keypad: boolean, scanner: boolean, safety: boolean): BoxPlan {
+  const pins: Record<number, PinUse> = {};
+  common(pins);
+  pins[21] = { label: 'LCD SDA', colour: 'lcd' };
+  pins[22] = { label: 'LCD SCL', colour: 'lcd' };
+  if (scanner) {
+    pins[16] = { label: 'Scanner TX', colour: 'scan' };
+    pins[17] = { label: 'Scanner RX', colour: 'scan' };
+  }
+  const rows = keypad ? [13, 14, 27, 26] : [];
+  const cols = keypad ? [25, 33, 32, 23] : [];
+  rows.forEach((p, i) => { pins[p] = { label: `Keypad R${i + 1} (pin ${i + 1})`, colour: 'row' }; });
+  cols.forEach((p, i) => { pins[p] = { label: `Keypad C${i + 1} (pin ${i + 5})`, colour: 'col' }; });
+  pins[4] = { label: 'Contactor relay IN', colour: 'relay' };
+  pins[18] = { label: 'Gun pressure switch', colour: 'gun' };
+  pins[5] = { label: 'Tank float', colour: 'float' };
+  if (safety) pins[19] = { label: 'Safety pressure switch', colour: 'safety' };
+  return { title: 'HP washer box', relays: [4], rows, cols, busyPin: null, readyPin: null, lcd: true, scanner, pins };
+}
+
+export interface HpConfig {
+  gun_closed_on_press: boolean; float_closed_when_ok: boolean;
+  safety_enabled: boolean; safety_closed_when_ok: boolean; min_off_s: number;
+}
+export const HP_DEFAULTS: HpConfig = {
+  gun_closed_on_press: true, float_closed_when_ok: true, safety_enabled: true, safety_closed_when_ok: true, min_off_s: 2,
+};
+export const hpConfig = (raw: unknown): HpConfig => ({ ...HP_DEFAULTS, ...((raw && typeof raw === 'object') ? raw as Partial<HpConfig> : {}) });
 
 export const resistorCount = (plan: BoxPlan) => Object.values(plan.pins).filter(u => u.pullup === 'resistor').length;
 export const optoPullups = (plan: BoxPlan) => Object.values(plan.pins).filter(u => u.pullup === 'opto').length;

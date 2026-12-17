@@ -1,4 +1,4 @@
-import { MachineStatusBadge, machineState, useBayStatus } from '@/components/MachineStatus';
+import { MachineStatusBadge, hpState, machineState, useBayStatus } from '@/components/MachineStatus';
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { WashType, WashCode, WASH_OPTIONS, DEFAULT_PRICES, createWashCode, getCodeStatus } from '@/lib/codeGenerator';
 import { WashTypeCard } from '@/components/WashTypeCard';
@@ -89,7 +89,7 @@ const Index = () => {
   const [siteName, setSiteName] = useState('');
   const [headerOpen, setHeaderOpen] = useState<boolean>(() => { try { return localStorage.getItem('ges_header_open') === '1'; } catch { return false; } });
   const toggleHeaderOpen = () => setHeaderOpen(o => { const n = !o; try { localStorage.setItem('ges_header_open', n ? '1' : '0'); } catch { /* ignore */ } return n; });
-  const [siteMachine, setSiteMachine] = useState<{ bay: number | null; ready: boolean; busy: boolean }>({ bay: null, ready: false, busy: false });
+  const [siteMachine, setSiteMachine] = useState<{ bay: number | null; ready: boolean; busy: boolean; hp?: boolean }>({ bay: null, ready: false, busy: false });
   const bayRows = useBayStatus([siteMachine.bay]);
   const [packagesEnabled, setPackagesEnabled] = useState(false);
   const [unlimitedPackagesEnabled, setUnlimitedPackagesEnabled] = useState(false);
@@ -125,10 +125,10 @@ const Index = () => {
   useEffect(() => {
     const fetchSiteName = async () => {
       if (siteId) {
-        const { data } = await (supabase as any).from('sites').select('name, logo_url, shop_enabled, bay_id, ready_input_enabled, busy_input_enabled').eq('id', siteId).single();
+        const { data } = await (supabase as any).from('sites').select('name, logo_url, shop_enabled, bay_id, ready_input_enabled, busy_input_enabled, site_type').eq('id', siteId).single();
         if (data) {
           setSiteName(data.name); setSiteLogo(data.logo_url || ''); setShopEnabled(data.shop_enabled !== false);
-          setSiteMachine({ bay: data.bay_id ?? null, ready: !!data.ready_input_enabled, busy: !!data.busy_input_enabled });
+          setSiteMachine({ bay: data.bay_id ?? null, ready: !!data.ready_input_enabled, busy: !!data.busy_input_enabled, hp: data.site_type === 'hp_washer' });
         }
       } else {
         setSiteName('');
@@ -389,7 +389,7 @@ const Index = () => {
               </p>
             </div>
             {siteMachine.bay && (
-              <MachineStatusBadge compact onDark state={machineState(bayRows[siteMachine.bay], siteMachine.ready, siteMachine.busy)} />
+              <MachineStatusBadge compact onDark state={(siteMachine.hp ? hpState : (s: any) => s)(machineState(bayRows[siteMachine.bay], siteMachine.ready, siteMachine.busy))} />
             )}
             {shopEnabled && (
               <button onClick={() => navigate('/pos')} className="p-2 rounded-lg bg-secondary border border-border text-primary hover:bg-accent transition-colors" title="Shop POS" aria-label="Shop POS">
@@ -426,7 +426,7 @@ const Index = () => {
               {siteMachine.bay && (
                 <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-card px-3 py-2">
                   <span className="section-label">Machine · Bay {siteMachine.bay}</span>
-                  <MachineStatusBadge onDark state={machineState(bayRows[siteMachine.bay], siteMachine.ready, siteMachine.busy)} />
+                  <MachineStatusBadge onDark state={(siteMachine.hp ? hpState : (s: any) => s)(machineState(bayRows[siteMachine.bay], siteMachine.ready, siteMachine.busy))} />
                 </div>
               )}
               <div className="flex items-center justify-between gap-2">
@@ -453,6 +453,7 @@ const Index = () => {
               <button type="button" onClick={() => navigate('/packages')} className="menu-card"><span className="icon-tile tile-teal"><Car /></span>Packages</button>
               <button type="button" onClick={() => navigate('/pos-products')} className="menu-card"><span className="icon-tile tile-amber"><Package /></span>Catalog</button>
               <button type="button" onClick={() => navigate('/sites')} className="menu-card"><span className="icon-tile tile-orange"><MapPin /></span>Sites</button>
+              <button type="button" onClick={() => navigate('/hp-washers')} className="menu-card"><span className="icon-tile tile-cyan"><Droplets /></span>HP Washers</button>
               <button type="button" onClick={() => navigate('/package-orders')} className="menu-card"><span className="icon-tile tile-purple"><ClipboardList /></span>Orders</button>
               <button type="button" onClick={() => navigate('/payments')} className="menu-card"><span className="icon-tile tile-cyan"><CreditCard /></span>Payments</button>
               <button type="button" onClick={() => navigate('/install')} className="menu-card"><span className="icon-tile tile-navy"><QrCode /></span>Deploy</button>

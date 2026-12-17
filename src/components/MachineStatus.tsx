@@ -43,6 +43,15 @@ export function machineState(row: BayRow | undefined, readyOn: boolean, busyOn: 
   return { kind: 'online', label: 'Online', detail: seen };
 }
 
+/** HP washer bays use the same signals: busy = in use, ready = water OK. */
+export function hpState(st: MachineState): MachineState {
+  if (st.kind === 'online-busy') return { ...st, label: 'In use' };
+  if (st.kind === 'online-notready') return { ...st, label: 'No water / stopped' };
+  if (st.kind === 'online-ready') return { ...st, label: 'Ready' };
+  if (st.kind === 'never') return { ...st, detail: 'The washer box has not reported yet' };
+  return st;
+}
+
 /** Polls wash_bay_status for the given bays (every 10 s unless told otherwise). */
 export function useBayStatus(bayIds: (number | null | undefined)[], intervalMs = 10_000) {
   const ids = Array.from(new Set(bayIds.filter((b): b is number => typeof b === 'number' && b > 0))).sort();

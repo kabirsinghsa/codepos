@@ -27,6 +27,7 @@ interface Site {
   ready_input_enabled?: boolean;
   logo_url?: string | null;
   shop_enabled?: boolean;
+  site_type?: string;
 }
 
 interface SiteLink { site_id: string; linked_site_id: string; }
@@ -68,7 +69,7 @@ const Sites = () => {
     }
     const { data, error } = await query;
     if (error) toast.error('Failed to load sites');
-    else setSites((data as any[]) || []);
+    else setSites(((data as any[]) || []).filter(s => s.site_type !== 'hp_washer'));   // HP washers have their own page
     const { data: linkData } = await (supabase as any).from('site_links').select('site_id, linked_site_id');
     setLinks(linkData || []);
     setLoading(false);
@@ -327,9 +328,12 @@ const Sites = () => {
         )}
 
         <section className="space-y-4">
-          <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
-            Sites ({sites.length})
-          </h2>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">
+              Car wash sites ({sites.length})
+            </h2>
+            <Button variant="outline" size="sm" onClick={() => navigate('/hp-washers')}>HP washers →</Button>
+          </div>
           {sites.length === 0 ? (
             <div className="text-center py-16 text-muted-foreground">
               <MapPin className="w-10 h-10 mx-auto mb-3 opacity-30" />
