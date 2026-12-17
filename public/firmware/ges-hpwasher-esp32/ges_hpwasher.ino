@@ -15,11 +15,12 @@
     Keypad 4x4:        R1-R4 GPIO 13, 14, 27, 26   C1-C4 GPIO 25, 33, 32, 23
     QR scanner (TTL):  scanner TX -> GPIO 16, scanner RX -> GPIO 17 (9600 baud)
     Contactor relay:   GPIO 4 (relay board, active LOW) -> switches the contactor coil
-    Gun pressure switch:      GPIO 18 (to GND through opto / dry contact)
-    Safety pressure switch:   GPIO 19
-    Tank float:               GPIO 5
-  Wire the float, safety switch, overload and E-stop IN SERIES with the contactor coil too,
-  so the pump stops even if this board fails.
+    Gun relay KG contact 21-24:     GPIO 18 / GND
+    Safety relay KS contact 21-24:  GPIO 19 / GND
+    Float relay KF contact 21-24:   GPIO 5 / GND
+  24 V AC control: float, safety switch and gun each drive a 24 V AC 2-pole relay. Contact 11-14
+  of KF/KS is in series with the contactor coil (with E-stop and overload), so the pump stops even
+  if this board fails. Full drawing: app -> HP Washers -> Wiring.
 
   Serial (115200): PING | INFO | CFG {json} | RESET | 6-digit code to test
 */

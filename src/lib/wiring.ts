@@ -102,10 +102,10 @@ export function hpWasherPlan(keypad: boolean, scanner: boolean, safety: boolean)
   const cols = keypad ? [25, 33, 32, 23] : [];
   rows.forEach((p, i) => { pins[p] = { label: `Keypad R${i + 1} (pin ${i + 1})`, colour: 'row' }; });
   cols.forEach((p, i) => { pins[p] = { label: `Keypad C${i + 1} (pin ${i + 5})`, colour: 'col' }; });
-  pins[4] = { label: 'Contactor relay IN', colour: 'relay' };
-  pins[18] = { label: 'Gun pressure switch', colour: 'gun' };
-  pins[5] = { label: 'Tank float', colour: 'float' };
-  if (safety) pins[19] = { label: 'Safety pressure switch', colour: 'safety' };
+  pins[4] = { label: 'RL1 relay IN (pump)', colour: 'relay' };
+  pins[18] = { label: 'KG gun relay 21-24', colour: 'gun' };
+  pins[5] = { label: 'KF float relay 21-24', colour: 'float' };
+  if (safety) pins[19] = { label: 'KS safety relay 21-24', colour: 'safety' };
   return { title: 'HP washer box', relays: [4], rows, cols, busyPin: null, readyPin: null, lcd: true, scanner, pins };
 }
 
@@ -114,7 +114,7 @@ export interface HpConfig {
   safety_enabled: boolean; safety_closed_when_ok: boolean; min_off_s: number;
 }
 export const HP_DEFAULTS: HpConfig = {
-  gun_closed_on_press: true, float_closed_when_ok: true, safety_enabled: true, safety_closed_when_ok: true, min_off_s: 2,
+  gun_closed_on_press: true, float_closed_when_ok: true, safety_enabled: false, safety_closed_when_ok: true, min_off_s: 2,
 };
 export const hpConfig = (raw: unknown): HpConfig => ({ ...HP_DEFAULTS, ...((raw && typeof raw === 'object') ? raw as Partial<HpConfig> : {}) });
 

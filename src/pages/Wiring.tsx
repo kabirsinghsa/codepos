@@ -4,6 +4,7 @@ import { ArrowLeft, Cable, Loader2, Printer, AlertTriangle } from 'lucide-react'
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import BoardDrawing from '@/components/BoardDrawing';
+import { ControlCircuit, EspConnections, PowerCircuit } from '@/components/HpSchematic';
 import { SINGLE_MAX_RELAYS, hpConfig, hpWasherPlan, optoPullups, pinName, relayBoard, relayBoxPlan, resistorCount, scannerBoxPlan, singleBoxPlan } from '@/lib/wiring';
 
 interface SiteRow {
@@ -50,7 +51,7 @@ const Wiring = () => {
 
   const isHp = site?.site_type === 'hp_washer';
   const relayJobs = (n: number) => {
-    if (isHp) return 'Pump contactor coil (through the safety chain below)';
+    if (isHp) return 'RL1: switches the K1 contactor coil (see the control circuit)';
     const jobs = [
       ...washes.filter(w => w.active && w.relay_number === n).map(w => w.name),
       ...options.filter(o => o.active && o.relay_number === n).map(o => `${o.name} (vehicle option)`),
@@ -111,22 +112,70 @@ const Wiring = () => {
               </p>
             </section>}
 
-            {isHp && (
-              <section className="premium-card p-5 space-y-2 text-sm print:border print:border-black">
-                <h2 className="section-label">HP washer: how it is wired</h2>
-                <p>
-                  <b>Contactor coil circuit (in series):</b> supply → E-stop (NC) → motor overload (NC) → tank float (closed = water) →
-                  safety pressure switch (NC) → ESP32 relay COM/NO → contactor coil → return.
-                  The float and safety switch stop the pump on their own, even if the ESP32 fails.
-                </p>
-                <p>
-                  <b>Signals to the ESP32</b> (each switch closes to GND; use a spare contact or the PC817 opto board if the switch
-                  is in a 230 V / 24 V circuit): gun pressure switch → GPIO 18, float → GPIO 5{hpConfig(site.hp_config).safety_enabled ? ', safety switch → GPIO 19' : ''}.
-                  No resistors needed.
-                </p>
-                <p className="text-xs text-muted-foreground print:text-black">Switch types (open/closed) are set on HP Washers → Washes &amp; switches.</p>
-              </section>
-            )}
+            {isHp && (() => {
+              const safety = hpConfig(site.hp_config).safety_enabled;
+              const th2 = 'text-left text-[11px] uppercase tracking-wide text-muted-foreground font-bold py-1.5 pr-3 print:text-black';
+              const td2 = 'py-1.5 pr-3 align-top';
+              return (
+                <>
+                  <section className="premium-card p-5 space-y-3 break-inside-avoid print:border print:border-black">
+                    <h2 className="section-label">1 · Power circuit (230 V)</h2>
+                    <div className="rounded-xl bg-white p-2"><PowerCircuit /></div>
+                  </section>
+                  <section className="premium-card p-5 space-y-3 break-inside-avoid print:border print:border-black">
+                    <h2 className="section-label">2 · Control circuit (24 V AC)</h2>
+                    <div className="rounded-xl bg-white p-2"><ControlCircuit safety={safety} /></div>
+                    <p className="text-sm">
+                      KF{safety ? ', KS' : ''} and KG are <b>24 V AC relays with 2 changeover contacts</b>. Contact 11-14 is in the
+                      contactor circuit, so low water{safety ? ' or high pressure' : ''} stops the pump even if the ESP32 fails.
+                      Contact 21-24 is a dry contact that tells the ESP32 (no 24 V ever reaches the ESP32).
+                    </p>
+                    <p className="text-xs text-muted-foreground print:text-black">Fit an RC suppressor across the K1 coil (A1-A2) to protect the ESP32 relay contact.</p>
+                  </section>
+                  <section className="premium-card p-5 space-y-2 break-inside-avoid print:border print:border-black">
+                    <h2 className="section-label">3 · Relay contacts to the ESP32</h2>
+                    <table className="w-full text-sm">
+                      <thead><tr><th className={th2}>Contact</th><th className={th2}>Terminal 21 (COM)</th><th className={th2}>Terminal 24 (NO)</th><th className={th2}>ESP32 sees</th></tr></thead>
+                      <tbody>
+                        {([['KG gun relay', 18, 'gun pressed'], ['KF float relay', 5, 'water OK'], ...(safety ? [['KS safety relay', 19, 'pressure safe']] : [])] as [string, number, string][]).map(([n, g, sees]) => (
+                          <tr key={n} className="border-t border-border"><td className={td2}>{n}</td><td className={td2}>GND</td><td className={td2}>GPIO {g}</td><td className={td2}>closed = {sees}</td></tr>
+                        ))}
+                        <tr className="border-t border-border"><td className={td2}>RL1 (ESP32 relay board)</td><td className={td2}>COM → from {safety ? 'KS' : 'KF'} 14</td><td className={td2}>NO → K1 A1</td><td className={td2}>IN = GPIO 4</td></tr>
+                      </tbody>
+                    </table>
+                    <p className="text-xs text-muted-foreground print:text-black">Switch settings on HP Washers → Washes &amp; switches should stay on "closes when pressed / when there is water / closed when OK" for this wiring.</p>
+                  </section>
+                  <section className="premium-card p-5 space-y-2 break-inside-avoid print:border print:border-black">
+                    <h2 className="section-label">Parts for this bay</h2>
+                    <table className="w-full text-sm">
+                      <tbody>
+                        {([
+                          ['1', 'ESP32-DEV 38-pin + screw-terminal breakout'],
+                          ['1', '1-channel 5 V relay module (RL1)'],
+                          [safety ? '3' : '2', '24 V AC relay, 2 changeover contacts, with DIN base (KF, ' + (safety ? 'KS, ' : '') + 'KG)'],
+                          ['1', 'Contactor K1 with 24 V AC coil, sized for the pump motor'],
+                          ['1', 'Motor overload F1 with NC aux contact 95-96 (or motor protection breaker + aux)'],
+                          ['1', 'Control transformer T1 230/24 V AC, 50 VA'],
+                          ['1', 'Fuse holder + 2 A fuse (F2) on the 24 V side'],
+                          ['1', 'E-stop mushroom button (NC)'],
+                          ['1', '5 V 2 A DIN power supply'],
+                          ['1', 'RC suppressor for the K1 coil'],
+                          ['1', '20x4 I2C LCD + 4x4 keypad and/or QR scanner'],
+                        ] as [string, string][]).map(([q, p]) => (
+                          <tr key={p} className="border-t border-border"><td className={`${td2} w-10 font-bold`}>{q}</td><td className={td2}>{p}</td></tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </section>
+                  <section className="premium-card p-5 space-y-3 break-inside-avoid print:border print:border-black">
+                    <h2 className="section-label">4 · ESP32 box – every wire</h2>
+                    <div className="rounded-xl bg-white p-2 overflow-x-auto"><div className="min-w-[640px]"><EspConnections keypad={inputMode !== 'qr'} scanner={inputMode !== 'keypad'} safety={safety} /></div></div>
+                    <p className="text-xs text-muted-foreground print:text-black">GND, V5 and 3V3 appear more than once: join them all to the same ESP32 pin (or use a terminal strip).</p>
+                  </section>
+                  <h2 className="section-label pt-2">5 · ESP32 pin map</h2>
+                </>
+              );
+            })()}
 
             {tooMany && (
               <div className="p-4 rounded-xl border-2 border-destructive/40 bg-destructive/10 text-sm flex gap-2">
@@ -141,7 +190,7 @@ const Wiring = () => {
                 ['Relays', String(totalRelays)],
                 ['Relay boards', isHp ? '1 × 1-ch' : totalRelays <= 2 ? '1 × 2-ch' : totalRelays <= 4 ? '1 × 4-ch' : '2 × 4-ch'],
                 ['10k resistors', String(resistors)],
-                ['Opto channels', isHp ? (hpConfig(site.hp_config).safety_enabled ? 'up to 3' : 'up to 2') : signals ? String(signals) : 'none'],
+                [isHp ? '24 V AC relays' : 'Opto channels', isHp ? (hpConfig(site.hp_config).safety_enabled ? '3' : '2') : signals ? String(signals) : 'none'],
               ].map(([k, v]) => (
                 <div key={k} className="premium-card p-3 print:border print:border-black">
                   <span className="block text-[11px] text-muted-foreground uppercase font-bold print:text-black">{k}</span>

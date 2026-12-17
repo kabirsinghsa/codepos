@@ -147,9 +147,9 @@ const HpWasherSetup = () => {
 
         <section className="premium-card p-5 space-y-3">
           <h2 className="section-label">Switches</h2>
-          {toggleRow('Gun pressure switch closes when the gun is pressed', cfg.gun_closed_on_press ? 'Closed = spray (pump on)' : 'Open = spray (pump on)', cfg.gun_closed_on_press, v => setCfg({ ...cfg, gun_closed_on_press: v }))}
+          {toggleRow('Gun pressure switches (2 in parallel) close when the gun is pressed', cfg.gun_closed_on_press ? 'Closed = spray (pump on)' : 'Open = spray (pump on)', cfg.gun_closed_on_press, v => setCfg({ ...cfg, gun_closed_on_press: v }))}
           {toggleRow('Float closes when there is water', cfg.float_closed_when_ok ? 'Closed = water OK' : 'Closed = tank empty', cfg.float_closed_when_ok, v => setCfg({ ...cfg, float_closed_when_ok: v }))}
-          {toggleRow('Use the safety pressure switch', 'Box shows OUT OF ORDER and stops the pump when it trips', cfg.safety_enabled, v => setCfg({ ...cfg, safety_enabled: v }))}
+          {toggleRow('Extra safety pressure switch fitted', 'Only if there is a separate over-pressure switch. Box shows OUT OF ORDER when it trips', cfg.safety_enabled, v => setCfg({ ...cfg, safety_enabled: v }))}
           {cfg.safety_enabled && toggleRow('Safety switch is closed when OK (NC)', cfg.safety_closed_when_ok ? 'Opens when it trips' : 'Closes when it trips', cfg.safety_closed_when_ok, v => setCfg({ ...cfg, safety_closed_when_ok: v }))}
           <label className="flex items-center justify-between gap-3 rounded-xl border border-border px-3 py-2.5">
             <span><span className="block text-sm font-semibold">Pump rest time</span><span className="block text-[11px] text-muted-foreground">Seconds the pump stays off before it may start again (stops contactor chatter)</span></span>
